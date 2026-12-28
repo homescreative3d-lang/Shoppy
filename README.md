@@ -1,62 +1,70 @@
 # Shoppy
 
-Shoppy is a responsive personalised-gifting storefront with a companion store-operations workspace.
+Shoppy is a responsive personalised-gifting storefront and store-operations workspace.
 
-## V1 features
+## Current V1 features
 
-### Customer storefront
-- Responsive gifting homepage, curated collection and category browsing.
-- Product search, product detail view and wishlist.
-- Shopping bag with quantity updates and item removal.
-- Product personalisation message and optional local photo preview.
-- Demo checkout that records an order locally in the browser.
+- React + TypeScript responsive storefront, product search, categories, product details, wishlist and cart.
+- Customer account registration and sign-in using FastAPI JWT authentication.
+- Server-backed product catalogue and admin product create/edit/archive.
+- Admin workspace with overview, customer and order views.
+- Design Studio: admin uploads transparent PNG frame artwork, defines one photo-window rectangle, sets print dimensions and publishes a template.
+- Customers can upload a photo, adjust crop/zoom, add a message, preview a composition and export a 300-DPI PNG.
+- Customer source photo, print artwork and preview can be uploaded to private S3-compatible storage; order records store object keys.
+- Orders are created against server-side product prices and stock, and admins can update fulfilment status.
+- PostgreSQL persistence through SQLAlchemy and Alembic migrations.
 
-### Admin workspace
-- Overview metrics and recent order snapshot.
-- Product create, edit and delete.
-- Design Studio for uploading transparent PNG frame artwork, defining a photo window, setting print dimensions, saving drafts and publishing templates.
-- Order list and fulfilment status updates, including customer-approved design preview and source-photo thumbnail.
-- Customer list derived from placed orders.
-- Store settings and demo-data reset.
-
-### Personalisation Studio
-- Customers can choose a published template linked to a product, upload a photo, adjust zoom and position, add a short message and preview the composition.
-- The editor exports a 300-DPI PNG based on the configured physical print dimensions and adds a compressed preview plus photo reference to the demo cart/order.
-- Frame artwork: transparent PNG, up to 3 MB in this local prototype. Customer image: common browser-supported image formats, up to 3 MB. A template defines one rectangular photo window in percentage coordinates.
-
-## Run locally
+## Frontend local setup
 
 Requirements: Node.js 20.19+ or 22.12+ and npm.
 
 ```bash
 npm install
+cp .env.example .env
 npm run dev
 ```
 
-Production build:
+Set `VITE_API_URL` to the API base URL. For local development use `http://localhost:8000`.
+
+## Python API local setup
+
+Requires Python 3.12+ and PostgreSQL 15+.
 
 ```bash
-npm run build
-npm run preview
+cd api
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Set DATABASE_URL and a random JWT_SECRET of at least 32 bytes.
+alembic upgrade head
+uvicorn app.main:app --reload
 ```
 
-## V1 data and security limitations
+API docs: `http://localhost:8000/docs`; health: `http://localhost:8000/healthz`.
 
-This first version is a **local-first functional prototype**. Products, cart, wishlist and orders persist in the current browser using localStorage. They are not shared between devices or users. The admin workspace is a demo interface and is not protected by server-side authentication. Do not enter real customer information or use this prototype for live orders.
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as server environment secrets before first startup. The API bootstraps this account as an administrator. Customer registration cannot assign the admin role.
 
-Checkout records a demo order only. It does not collect payment, reserve stock, send email, create shipping labels or contact a fulfilment provider. Photo uploads and design templates are handled locally in the browser. The order stores compressed local preview data and a thumbnail of the uploaded photo; the full-resolution print PNG is downloaded by the customer and is not uploaded to a server.
+## API overview
 
-## Python API
+- `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`
+- `GET /api/v1/products`; admin product CRUD under `/api/v1/admin/products`
+- Public published templates at `GET /api/v1/design-templates`; admin template CRUD under `/api/v1/admin/design-templates`
+- Authenticated presigned media upload/download URLs under `/api/v1/media`
+- `POST /api/v1/orders`; admin list and status update under `/api/v1/admin/orders`
 
-The first FastAPI backend foundation is in `api/`: PostgreSQL models and an Alembic initial migration, JWT customer/admin authentication, catalogue management, published design templates, presigned private-media uploads, server-priced order creation and admin order status management. See [`api/README.md`](api/README.md) for local setup and environment variables. The existing React screens still need their localStorage data flows migrated to these API endpoints before the application is fully backend-connected.
+## Deployment
 
-## Production architecture
+`render.yaml` defines a Render Python web service and PostgreSQL database in Singapore. Review the Render Blueprint plan before applying it. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` on the API service in Render's Environment page. Set the frontend's `VITE_API_URL` to the deployed API origin and redeploy the frontend.
 
-- Frontend: React, TypeScript and Vite.
-- API: Python 3.12+ and FastAPI with role-based customer/admin authorization (initial API implementation lives in `api/`).
-- Database: PostgreSQL.
-- Media: private object storage with signed upload URLs.
-- Payments: provider-hosted or tokenized checkout with server-side webhook verification.
-- Notifications and shipping: provider integrations configured through server-side secrets.
+Configure an S3-compatible private bucket (Cloudflare R2 or AWS S3) and set `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and optional `S3_PUBLIC_BASE_URL` on the API service. The media upload and template artwork flows return 503 until storage is configured. Use least-privilege bucket credentials and lifecycle/retention rules.
 
-Before public launch, replace localStorage data services with the API, add server-side validation and authorization, configure payment and shipping providers, add automated tests, and complete privacy/security review.
+## Remaining production work
+
+- Payment-provider integration and server-side verified webhooks.
+- Shipping/fulfilment and email/SMS notifications.
+- Rate limiting, email verification, password reset, audit logs and image-content validation.
+- Customer order-history UI and full order detail/artwork download view.
+- Automated API integration and browser end-to-end test coverage.
+- Configure a durable database plan and backups before accepting live orders. The current Render free PostgreSQL instance is temporary and expires 27 January 2027.
