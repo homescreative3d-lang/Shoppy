@@ -44,7 +44,7 @@ uvicorn app.main:app --reload
 
 API docs: `http://localhost:8000/docs`; health: `http://localhost:8000/healthz`.
 
-Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as server environment secrets before first startup. The API bootstraps this account as an administrator. Customer registration cannot assign the admin role.
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as server environment secrets before first startup. The API bootstraps this account as an administrator. Customer registration cannot assign the admin role. The first administrator is bootstrapped only from `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` (minimum 12 characters); the password is re-hashed from those environment values at service startup. Administrators can list accounts and promote/demote users through `GET /api/v1/admin/users` and `PATCH /api/v1/admin/users/{user_id}/role`, or from Admin → Store settings. At least one active administrator must remain, and an administrator cannot demote their own account.
 
 ## API overview
 
@@ -73,7 +73,7 @@ Before using admin features, open the [API service environment settings](https:/
 
 Save the variables and allow Render to restart the API. On startup, the service creates the administrator account if it does not exist. No default admin credentials are shipped.
 
-The media upload flow still requires an S3-compatible private bucket (Cloudflare R2 or AWS S3). Add `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and optional `S3_PUBLIC_BASE_URL` to the API service. Until configured, media-upload endpoints return HTTP 503 and customer photo/template-artwork uploads are unavailable. Configure the bucket CORS policy to allow the storefront origin `https://shoppy-storefront.onrender.com` for `PUT`, `GET` and `HEAD`, with the `Content-Type` request header.
+The media upload flow requires the private Neon Object Storage bucket. Add `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and optional `S3_PUBLIC_BASE_URL` to the API service. Until configured, media-upload endpoints return HTTP 503 and customer photo/template-artwork uploads are unavailable. Configure the bucket CORS policy to allow the storefront origin `https://shoppy-storefront.onrender.com` for `PUT`, `GET` and `HEAD`, with the `Content-Type` request header.
 
 
 ## Remaining production work
