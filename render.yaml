@@ -25,6 +25,18 @@ services:
       - key: CORS_ORIGINS
         value: "*"
 
+  - type: web
+    name: shoppy-storefront
+    runtime: static
+    region: singapore
+    plan: free
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: VITE_API_URL
+        value: https://shoppy-api-8z15.onrender.com
+
 databases:
   - name: shoppy-postgres
     databaseName: shoppy_postgres
