@@ -46,10 +46,14 @@ This first version is a **local-first functional prototype**. Products, cart, wi
 
 Checkout records a demo order only. It does not collect payment, reserve stock, send email, create shipping labels or contact a fulfilment provider. Photo uploads and design templates are handled locally in the browser. The order stores compressed local preview data and a thumbnail of the uploaded photo; the full-resolution print PNG is downloaded by the customer and is not uploaded to a server.
 
-## Production architecture planned
+## Python API
+
+The first FastAPI backend foundation is in `api/`: PostgreSQL models and an Alembic initial migration, JWT customer/admin authentication, catalogue management, published design templates, presigned private-media uploads, server-priced order creation and admin order status management. See [`api/README.md`](api/README.md) for local setup and environment variables. The existing React screens still need their localStorage data flows migrated to these API endpoints before the application is fully backend-connected.
+
+## Production architecture
 
 - Frontend: React, TypeScript and Vite.
-- API: ASP.NET Core 10 with role-based customer/admin authorization.
+- API: Python 3.12+ and FastAPI with role-based customer/admin authorization (initial API implementation lives in `api/`).
 - Database: PostgreSQL.
 - Media: private object storage with signed upload URLs.
 - Payments: provider-hosted or tokenized checkout with server-side webhook verification.
