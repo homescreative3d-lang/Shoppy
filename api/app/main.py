@@ -348,6 +348,8 @@ def bearer_user(authorization: str | None = __import__("fastapi").Header(default
         raise HTTPException(status_code=401, detail="Invalid or expired access token")
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="Account unavailable")
+    if payload.get("role") != user.role.value:
+        raise HTTPException(status_code=401, detail="Account permissions changed; please sign in again")
     return user
 
 
