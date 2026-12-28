@@ -73,17 +73,22 @@ function App() {
         <main>
           <section className="hero">
             <div className="hero-copy">
-              <div className="eyebrow"><span /> THE ART OF GIFTING</div>
-              <h1>Not just a gift.<br /><em>A little piece of you.</em></h1>
-              <p>Turn your favourite moments into something they can hold, keep and treasure. Thoughtful gifts, made personal.</p>
-              <div className="hero-actions"><a className="button button-dark" href="#shop">Find your something <ArrowRight size={17} /></a><a className="text-link" href="#personalise">How it works <ChevronRight size={16} /></a></div>
-              <div className="hero-proof"><div className="avatar-stack"><span>♡</span><span>✿</span><span>✦</span></div><div><strong>Loved, wrapped & remembered</strong><small>Made with care, just for them</small></div></div>
+              <div className="eyebrow"><span /> LITTLE THOUGHTS, BIG FEELINGS</div>
+              <h1>Gifts for every<br /><em>corner of your heart.</em></h1>
+              <p>From tiny surprises to unforgettable keepsakes, build a gift that says what words sometimes can't.</p>
+              <div className="hero-actions"><a className="button button-dark" href="#curated">Explore gift boxes <ArrowRight size={17} /></a><a className="text-link" href="#personalise">Build your own <ChevronRight size={16} /></a></div>
+              <div className="hero-proof"><div className="avatar-stack"><span>♡</span><span>✿</span><span>✦</span></div><div><strong>Thoughtfully picked. Beautifully packed.</strong><small>A little joy, delivered to their door</small></div></div>
             </div>
             <div className="hero-art">
-              <img src="https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=1400&q=90" alt="Beautifully wrapped thoughtful gifts" />
-              <div className="floating-note"><span>made for</span><strong>your kind<br />of love</strong><Sparkles size={18} /></div>
-              <div className="hero-stamp"><span>GIVE</span><strong>LOVE</strong><span>ALWAYS</span></div>
+              <img src="https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=1400&q=90" alt="A colourful collection of beautifully wrapped gifts" />
+              <span className="hero-float hero-float-one" aria-hidden="true">✿</span><span className="hero-float hero-float-two" aria-hidden="true">♡</span><span className="hero-float hero-float-three" aria-hidden="true">✦</span>
+              <div className="floating-note"><span>A LITTLE BOX OF</span><strong>happy<br />things</strong><Sparkles size={18} /></div>
+              <div className="hero-stamp"><span>MADE</span><strong>WITH</strong><span>LOVE</span></div>
             </div>
+          </section>
+          <section className="curated-section" id="curated">
+            <div className="curated-heading"><div><span className="eyebrow">A LITTLE SOMETHING FOR EVERYONE</span><h2>Our carefully <em>curated boxes.</em></h2><p>Good things, gathered together and wrapped up with love.</p></div><a className="text-link" href="#shop">See all gifts <ArrowRight size={15} /></a></div>
+            <div className="curated-track">{products.map((product, index) => <article className="curated-card" key={product.id}><button className="curated-image" onClick={() => setSelectedProduct(product)} aria-label={`View ${product.name}`}><img src={product.image} alt={product.name} loading="lazy" /><span className="curated-number">0{index + 1}</span></button><div className="curated-meta"><div><h3>{product.name}</h3><span>{product.category}</span></div><strong>₹{product.price.toLocaleString('en-IN')}</strong></div></article>)}</div>
           </section>
 
           <section className="category-strip" id="shop">
@@ -110,6 +115,7 @@ function App() {
           </section>
 
           <section className="how-section" id="story"><div className="section-heading"><div><span className="eyebrow">THOUGHTFULLY SIMPLE</span><h2>Made personal in <em>three little steps.</em></h2></div></div><div className="steps-grid"><div><span>01</span><ImagePlus /><h3>Pick your piece</h3><p>Choose a gift that feels just right for their story.</p></div><div><span>02</span><Sparkles /><h3>Make it yours</h3><p>Add photos, names and the little details that matter.</p></div><div><span>03</span><Gift /><h3>Send the feeling</h3><p>We make it with care, wrap it beautifully and deliver.</p></div></div></section>
+          <section className="love-note-section"><div className="love-note-art"><span className="love-note-kicker">A NOTE FROM US</span><span className="love-note-heart">♡</span><h2>It's the little<br />things that mean<br /><em>the most.</em></h2><span className="love-note-sparkle">✦ &nbsp; ✧ &nbsp; ✦</span></div><div className="love-note-copy"><span className="eyebrow">KIND WORDS, HAPPY HEARTS</span><h2>Don't just take<br />our word for it.</h2><div className="testimonial-stars">★★★★★</div><blockquote>“The gift box felt like it was made just for her. Every little detail was beautiful, and the smile said it all.”</blockquote><span className="testimonial-author">A happy Shoppy customer</span><div className="testimonial-dots" aria-label="Customer story one of three"><span className="active"></span><span></span><span></span></div></div></section>
         </main>
       ) : <AdminDashboard onBack={() => setView('store')} cartCount={cartCount} />}
 
