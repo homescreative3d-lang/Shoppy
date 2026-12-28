@@ -17,6 +17,7 @@ const money = (n: number) => `₹${n.toLocaleString('en-IN')}`
 const read = <T,>(key: string, fallback: T): T => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback } catch { return fallback } }
 const save = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
 const statuses: OrderStatus[] = ['New', 'Confirmed', 'Preparing', 'Shipped', 'Delivered', 'Cancelled']
+  const mapOrder = (o: ApiOrder): Order => ({ id: o.order_number, createdAt: o.created_at, customer: o.customer_name, email: o.email, phone: o.phone, address: Object.values(o.shipping_address ?? {}).join(', '), items: o.items.map(i => ({ productId: i.product_id ?? '', name: i.product_name, price: Number(i.unit_price), quantity: i.quantity, customText: i.personalisation_text || undefined, customization: i.template_name ? { templateName: i.template_name, photoName: 'Customer upload', photoDataUrl: '', previewDataUrl: '', message: i.personalisation_text, templateId: '', sourcePhotoKey: i.source_photo_key, printArtworkKey: i.print_artwork_key, previewKey: i.preview_key } : undefined })), total: Number(o.subtotal), status: (o.status[0].toUpperCase() + o.status.slice(1)) as OrderStatus })
 
 function App() {
   const [view, setView] = useState<'store' | 'admin'>('store')
@@ -71,7 +72,6 @@ function App() {
   useEffect(() => { if (!authToken) save('shoppy-orders', orders) }, [orders, authToken])
   useEffect(() => { if (!notice) return; const id = window.setTimeout(() => setNotice(''), 2600); return () => window.clearTimeout(id) }, [notice])
 
-  const mapOrder = (o: ApiOrder): Order => ({ id: o.order_number, createdAt: o.created_at, customer: o.customer_name, email: o.email, phone: o.phone, address: Object.values(o.shipping_address ?? {}).join(', '), items: o.items.map(i => ({ productId: i.product_id ?? '', name: i.product_name, price: Number(i.unit_price), quantity: i.quantity, customText: i.personalisation_text || undefined, customization: i.template_name ? { templateName: i.template_name, photoName: 'Customer upload', photoDataUrl: '', previewDataUrl: '', message: i.personalisation_text, templateId: '', sourcePhotoKey: i.source_photo_key, printArtworkKey: i.print_artwork_key, previewKey: i.preview_key } : undefined })), total: Number(o.subtotal), status: (o.status[0].toUpperCase() + o.status.slice(1)) as OrderStatus })
   const cartCount = Object.values(cart).reduce((n, line) => n + line.quantity, 0)
   const cartRows = items.filter(p => cart[p.id]?.quantity)
   const subtotal = cartRows.reduce((n, p) => n + p.price * cart[p.id].quantity, 0)
@@ -104,7 +104,7 @@ function App() {
       setOrders(o => [mapOrder(order), ...o]); setCart({}); setCheckoutOpen(false); setBagOpen(false); setNotice('Order ' + order.order_number + ' placed successfully')
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Could not place order') }
   }
-  const updateStatus =  const updateStatus = async (id: string, status: OrderStatus) => {
+  const updateStatus = async (id: string, status: OrderStatus) => {
     if (!authToken) { setNotice('Administrator sign-in required'); return }
     const order = orders.find(x => x.id === id)
     if (!order) return
