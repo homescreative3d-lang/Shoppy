@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urlparse
 
 import jwt
 from boto3 import client as boto_client
@@ -153,6 +154,18 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class RoleUpdateIn(BaseModel):
+    role: Role
+
+
+class AdminUserOut(BaseModel):
+    id: str
+    email: EmailStr
+    full_name: str
+    role: Role
+    is_active: bool
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
@@ -242,6 +255,22 @@ class OrderIn(BaseModel):
     shipping_address: dict[str, Any]
     items: list[OrderLineIn] = Field(min_length=1, max_length=30)
 
+    @field_validator("shipping_address")
+    @classmethod
+    def valid_shipping_address(cls, address: dict[str, Any]) -> dict[str, Any]:
+        line = str(address.get("address", "")).strip()
+        if len(line) < 8 or len(line) > 1000:
+            raise ValueError("A complete delivery address (8–1000 characters) is required")
+        return {"address": line}
+
+    @field_validator("items")
+    @classmethod
+    def unique_products(cls, items: list[OrderLineIn]) -> list[OrderLineIn]:
+        ids = [item.product_id for item in items]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Combine quantities for duplicate products")
+        return items
+
 
 class StatusIn(BaseModel):
     status: OrderStatus
@@ -313,7 +342,7 @@ def admin_user(user: User = Depends(bearer_user)) -> User:
 def storage_client():
     if not all([settings.s3_bucket, settings.s3_access_key_id, settings.s3_secret_access_key]):
         raise HTTPException(status_code=503, detail="Private media storage is not configured")
-    return boto_client("s3", endpoint_url=settings.s3_endpoint_url or None, region_name=settings.s3_region, aws_access_key_id=settings.s3_access_key_id, aws_secret_access_key=settings.s3_secret_access_key, config=Config(signature_version="s3v4"))
+    return boto_client("s3", endpoint_url=settings.s3_endpoint_url or None, region_name=settings.s3_region, aws_access_key_id=settings.s3_access_key_id, aws_secret_access_key=settings.s3_secret_access_key, config=Config(signature_version="s3v4", s3={"addressing_style": "path"}))
 
 
 def template_public_url(key: str) -> str:
@@ -353,6 +382,29 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
 @app.get("/api/v1/auth/me", response_model=UserOut)
 def me(user: User = Depends(bearer_user)):
     return user
+
+
+@app.get("/api/v1/admin/users", response_model=list[AdminUserOut])
+def list_admin_users(db: Session = Depends(get_db), _: User = Depends(admin_user)):
+    return list(db.scalars(select(User).order_by(User.created_at.desc())))
+
+
+@app.patch("/api/v1/admin/users/{user_id}/role", response_model=AdminUserOut)
+def update_user_role(user_id: str, data: RoleUpdateIn, db: Session = Depends(get_db), actor: User = Depends(admin_user)):
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target.id == actor.id and data.role != Role.admin:
+        raise HTTPException(status_code=400, detail="You cannot remove your own administrator role")
+    if target.role == Role.admin and data.role != Role.admin:
+        admin_count = db.scalar(select(User).where(User.role == Role.admin, User.is_active.is_(True)).with_only_columns(User.id))
+        active_admins = len(list(db.scalars(select(User.id).where(User.role == Role.admin, User.is_active.is_(True)))))
+        if active_admins <= 1:
+            raise HTTPException(status_code=409, detail="At least one active administrator must remain")
+    target.role = data.role
+    db.commit()
+    db.refresh(target)
+    return target
 
 
 @app.get("/api/v1/products", response_model=list[ProductOut])
@@ -428,18 +480,30 @@ def admin_templates(db: Session = Depends(get_db), _: User = Depends(admin_user)
 
 
 @app.post("/api/v1/admin/design-templates", response_model=TemplateOut, status_code=201)
-def create_template(data: TemplateIn, db: Session = Depends(get_db), _: User = Depends(admin_user)):
+def create_template(data: TemplateIn, db: Session = Depends(get_db), actor: User = Depends(admin_user)):
     if data.product_id and not db.get(Product, data.product_id): raise HTTPException(status_code=404, detail="Linked product not found")
+    if not data.overlay_key.startswith(f"users/{actor.id}/"):
+        raise HTTPException(status_code=403, detail="Frame artwork must be uploaded by this administrator")
+    try:
+        storage_client().head_object(Bucket=settings.s3_bucket, Key=data.overlay_key)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Uploaded frame artwork could not be verified")
     item = DesignTemplate(**data.model_dump())
     db.add(item); db.commit(); db.refresh(item)
     return item
 
 
 @app.put("/api/v1/admin/design-templates/{template_id}", response_model=TemplateOut)
-def update_template(template_id: str, data: TemplateIn, db: Session = Depends(get_db), _: User = Depends(admin_user)):
+def update_template(template_id: str, data: TemplateIn, db: Session = Depends(get_db), actor: User = Depends(admin_user)):
     item = db.get(DesignTemplate, template_id)
     if not item: raise HTTPException(status_code=404, detail="Design template not found")
     if data.product_id and not db.get(Product, data.product_id): raise HTTPException(status_code=404, detail="Linked product not found")
+    if not data.overlay_key.startswith(f"users/{actor.id}/"):
+        raise HTTPException(status_code=403, detail="Frame artwork must be uploaded by this administrator")
+    try:
+        storage_client().head_object(Bucket=settings.s3_bucket, Key=data.overlay_key)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Uploaded frame artwork could not be verified")
     for key, value in data.model_dump().items(): setattr(item, key, value)
     item.version += 1
     db.commit(); db.refresh(item)
@@ -460,7 +524,7 @@ def create_order(data: OrderIn, db: Session = Depends(get_db), user: User = Depe
     order_lines: list[OrderItem] = []
     total = Decimal("0.00")
     for line in data.items:
-        product = db.get(Product, line.product_id)
+        product = db.scalar(select(Product).where(Product.id == line.product_id).with_for_update())
         if not product or not product.is_active: raise HTTPException(status_code=404, detail=f"Product {line.product_id} is unavailable")
         if product.stock < line.quantity: raise HTTPException(status_code=409, detail=f"Insufficient stock for {product.name}")
         template_name = ""
@@ -470,8 +534,13 @@ def create_order(data: OrderIn, db: Session = Depends(get_db), user: User = Depe
                 raise HTTPException(status_code=400, detail=f"Design is not available for {product.name}")
             template_name = template.name
         for object_key in (line.source_photo_key, line.print_artwork_key, line.preview_key):
-            if object_key and not object_key.startswith(f"users/{user.id}/"):
-                raise HTTPException(status_code=403, detail="Order artwork must belong to your account")
+            if object_key:
+                if not object_key.startswith(f"users/{user.id}/"):
+                    raise HTTPException(status_code=403, detail="Order artwork must belong to your account")
+                try:
+                    storage_client().head_object(Bucket=settings.s3_bucket, Key=object_key)
+                except Exception:
+                    raise HTTPException(status_code=400, detail="One of the uploaded order images is missing or invalid")
         total += product.price * line.quantity
         order_lines.append(OrderItem(product_id=product.id, product_name=product.name, unit_price=product.price, quantity=line.quantity, personalisation_text=line.personalisation_text, template_id=line.template_id, template_name=template_name, source_photo_key=line.source_photo_key, print_artwork_key=line.print_artwork_key, preview_key=line.preview_key, design_metadata=line.design_metadata))
     order = Order(order_number="SH-" + uuid.uuid4().hex[:10].upper(), user_id=user.id, customer_name=data.customer_name, email=data.email.lower(), phone=data.phone, shipping_address=data.shipping_address, subtotal=total, items=order_lines)
@@ -511,10 +580,13 @@ def bootstrap_admin() -> None:
     with SessionLocal() as db:
         email = settings.admin_email.lower()
         user = db.scalar(select(User).where(User.email == email))
+        if len(settings.admin_password) < 12:
+            raise RuntimeError("ADMIN_PASSWORD must be at least 12 characters. Use a strong unique password.")
         if user:
-            if user.role != Role.admin:
-                user.role = Role.admin
-                db.commit()
+            user.role = Role.admin
+            user.password_hash = password_hash.hash(settings.admin_password)
+            user.is_active = True
+            db.commit()
             return
         db.add(User(email=email, full_name="Shoppy Administrator", password_hash=password_hash.hash(settings.admin_password), role=Role.admin))
         db.commit()
