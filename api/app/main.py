@@ -6,13 +6,14 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 from urllib.parse import urlparse
+import math
 
 import jwt
 from boto3 import client as boto_client
 from botocore.config import Config
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pwdlib import PasswordHash
 from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, JSON, Numeric, String, Text, create_engine, select
@@ -28,11 +29,11 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     admin_email: str = ""
     admin_password: str = ""
-    s3_endpoint_url: str = ""
-    s3_region: str = "auto"
+    s3_endpoint_url: str = Field(default="", validation_alias=AliasChoices("S3_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3"))
+    s3_region: str = Field(default="auto", validation_alias=AliasChoices("S3_REGION", "AWS_REGION"))
     s3_bucket: str = ""
-    s3_access_key_id: str = ""
-    s3_secret_access_key: str = ""
+    s3_access_key_id: str = Field(default="", validation_alias=AliasChoices("S3_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID"))
+    s3_secret_access_key: str = Field(default="", validation_alias=AliasChoices("S3_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY"))
     s3_public_base_url: str = ""
     max_upload_bytes: int = 15 * 1024 * 1024
 
@@ -213,7 +214,7 @@ class TemplateIn(BaseModel):
         if set(slot) != {"x", "y", "width", "height"}:
             raise ValueError("slot must contain x, y, width and height")
         x, y, w, h = (float(slot[k]) for k in ("x", "y", "width", "height"))
-        if min(x, y) < 0 or min(w, h) <= 0 or x + w > 100 or y + h > 100:
+        if not all(math.isfinite(v) for v in (x, y, w, h)) or min(x, y) < 0 or min(w, h) <= 0 or x + w > 100 or y + h > 100:
             raise ValueError("photo window must fit inside the frame (percentage coordinates)")
         return slot
 
@@ -397,7 +398,6 @@ def update_user_role(user_id: str, data: RoleUpdateIn, db: Session = Depends(get
     if target.id == actor.id and data.role != Role.admin:
         raise HTTPException(status_code=400, detail="You cannot remove your own administrator role")
     if target.role == Role.admin and data.role != Role.admin:
-        admin_count = db.scalar(select(User).where(User.role == Role.admin, User.is_active.is_(True)).with_only_columns(User.id))
         active_admins = len(list(db.scalars(select(User.id).where(User.role == Role.admin, User.is_active.is_(True)))))
         if active_admins <= 1:
             raise HTTPException(status_code=409, detail="At least one active administrator must remain")
@@ -529,6 +529,8 @@ def create_order(data: OrderIn, db: Session = Depends(get_db), user: User = Depe
         if product.stock < line.quantity: raise HTTPException(status_code=409, detail=f"Insufficient stock for {product.name}")
         template_name = ""
         if line.template_id:
+            if not all((line.source_photo_key, line.print_artwork_key, line.preview_key)):
+                raise HTTPException(status_code=400, detail="A personalised item requires its source photo, print artwork and preview")
             template = db.get(DesignTemplate, line.template_id)
             if not template or not template.published or template.product_id not in (None, product.id):
                 raise HTTPException(status_code=400, detail=f"Design is not available for {product.name}")
