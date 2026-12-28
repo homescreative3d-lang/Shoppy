@@ -32,6 +32,7 @@ function App() {
   const [cart, setCart] = useState<Record<string, CartLine>>(() => read('shoppy-cart', {}))
   const [wishlist, setWishlist] = useState<string[]>(() => read('shoppy-wishlist', []))
   const [orders, setOrders] = useState<Order[]>(() => read('shoppy-orders', []))
+  const [adminUsers, setAdminUsers] = useState<ApiUser[]>([])
   const [query, setQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState('All gifts')
   const [selected, setSelected] = useState<Product | null>(null)
@@ -64,7 +65,8 @@ function App() {
     return () => { active = false }
   }, [authToken])
   useEffect(() => {
-    if (!authToken || authUser?.role !== 'admin') return
+    if (!authToken || authUser?.role !== 'admin') { setAdminUsers([]); return }
+    api<ApiUser[]>('/api/v1/admin/users', {}, authToken).then(setAdminUsers).catch(e => setNotice(e instanceof Error ? e.message : 'Could not load accounts'))
     api<ApiOrder[]>('/api/v1/admin/orders', {}, authToken).then(async rows => {
       const mapped = rows.map(mapOrder)
       await Promise.all(mapped.flatMap(order => order.items.map(async item => {
@@ -135,6 +137,15 @@ function App() {
       setOrders(o => o.map(x => x.id === id ? mapOrder(updated) : x)); setNotice('Order status updated to ' + status)
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Could not update order status') }
   }
+  const changeUserRole = async (target: ApiUser, role: 'admin' | 'customer') => {
+    if (target.role === role) return
+    if (!window.confirm(`Confirm changing ${target.email} from ${target.role} to ${role}? Administrator access grants control over products, designs, customers and orders.`)) return
+    try {
+      const updated = await api<ApiUser>('/api/v1/admin/users/' + target.id + '/role', { method: 'PATCH', body: JSON.stringify({ role }) }, authToken)
+      setAdminUsers(list => list.map(user => user.id === updated.id ? updated : user))
+      setNotice(`Updated ${updated.email} to ${updated.role}`)
+    } catch (e) { setNotice(e instanceof Error ? e.message : 'Could not update account role') }
+  }
   const submitAuth = async () => {
     if (!authForm.email.trim() || !authForm.password) { setNotice('Enter your email and password'); return }
     try {
@@ -179,7 +190,7 @@ function App() {
         {tab === 'designs' && <DesignStudio mode="admin" />}
         {tab === 'orders' && <><div className="panel-title admin-list-heading"><div><span className="eyebrow">FULFILMENT</span><h2>Orders</h2><p>Review customer purchases and update fulfilment status.</p></div></div>{orders.length ? <div className="orders-list">{orders.map(o => <article className="order-card" key={o.id}><div className="order-card-top"><div><strong>{o.id}</strong><small>{new Date(o.createdAt).toLocaleString('en-IN')}</small></div><b>{money(o.total)}</b><select aria-label={`Status for ${o.id}`} value={o.status} onChange={e => updateStatus(o.id, e.target.value as OrderStatus)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></div><div className="order-customer"><b>{o.customer}</b><span><Mail size={13}/> {o.email}</span>{o.phone && <span><Phone size={13}/> {o.phone}</span>}<span><MapPin size={13}/> {o.address}</span></div><div className="order-items">{o.items.map((it, i) => <span key={i}>{it.customization && <><img className="order-custom-preview" src={it.customization.previewDataUrl} alt="Customer-approved composite preview"/><img className="order-custom-preview" src={it.customization.photoDataUrl} alt="Original customer photo"/></>}{it.name} × {it.quantity}{it.customization ? ` · ${it.customization.templateName} · ${it.customization.photoName}` : ''}{it.customText ? ` · “${it.customText}”` : ''}</span>)}</div></article>)}</div> : <div className="admin-empty large"><Package size={35}/><strong>No orders to process</strong><span>Place a test order from the storefront to see the workflow.</span></div>}</>}
         {tab === 'customers' && <><div className="panel-title admin-list-heading"><div><span className="eyebrow">COMMUNITY</span><h2>Customers</h2><p>Customers are added when an order is placed.</p></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th>Orders</th><th>Total spent</th></tr></thead><tbody>{customers.map(c => <tr key={c.email}><td><b>{c.customer}</b></td><td>{c.email}</td><td>{c.phone || '—'}</td><td>{orders.filter(o => o.email === c.email).length}</td><td>{money(orders.filter(o => o.email === c.email && o.status !== 'Cancelled').reduce((n, o) => n + o.total, 0))}</td></tr>)}</tbody></table>{customers.length === 0 && <div className="admin-empty"><Users size={26}/>No customers yet.</div>}</div></>}
-        {tab === 'settings' && <><div className="panel-title admin-list-heading"><div><span className="eyebrow">CONFIGURATION</span><h2>Store settings</h2><p>Basic settings for this local first-version workspace.</p></div></div><div className="settings-grid"><div><Gift/><b>Store identity</b><span>Shoppy · Personalised gifts</span></div><div><Truck/><b>Fulfilment</b><span>Manual order status updates enabled</span></div><div><BadgeIndianRupee/><b>Currency</b><span>Indian Rupee (INR)</span></div><div><ShieldCheck/><b>Access</b><span>Demo only — connect server authentication before launch</span></div></div><div className="settings-warning"><ShieldCheck size={18}/> Product, template and order operations are stored through the Python API. Payment collection and fulfilment integrations are not connected yet.</div><button className="button button-outline" onClick={() => { if (window.confirm('Clear all Shoppy demo orders, cart and wishlist from this browser?')) { setOrders([]); setCart({}); setWishlist([]); setNotice('Demo shopping data cleared') } }}>Reset demo shopping data</button></>}
+        {tab === 'settings' && <><div className="panel-title admin-list-heading"><div><span className="eyebrow">CONFIGURATION</span><h2>Store settings</h2><p>Store configuration and access control.</p></div></div><div className="settings-grid"><div><Gift/><b>Store identity</b><span>Shoppy · Personalised gifts</span></div><div><Truck/><b>Fulfilment</b><span>Manual order status updates enabled</span></div><div><BadgeIndianRupee/><b>Currency</b><span>Indian Rupee (INR)</span></div><div><ShieldCheck/><b>Access</b><span>JWT authentication · customer and admin roles</span></div></div><div className="settings-warning"><ShieldCheck size={18}/> Payment collection and shipping integrations are not connected yet. Only grant administrator access to trusted staff.</div><div className="panel-title admin-list-heading"><div><span className="eyebrow">ACCESS CONTROL</span><h3>Accounts and administrator roles</h3><p>New registrations are customers by default. Promote an existing account here.</p></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Current role</th><th>Change role</th></tr></thead><tbody>{adminUsers.map(user => <tr key={user.id}><td>{user.full_name}</td><td>{user.email}</td><td>{user.role}</td><td><select aria-label={'Role for ' + user.email} value={user.role} disabled={user.id === authUser?.id} onChange={e => void changeUserRole(user, e.target.value as 'admin' | 'customer')}><option value="customer">Customer</option><option value="admin">Administrator</option></select></td></tr>)}</tbody></table>{adminUsers.length === 0 && <div className="admin-empty"><Users size={26}/>No accounts loaded.</div>}</div><button className="button button-outline" onClick={() => { if (window.confirm('Clear only this browser’s cached cart and wishlist? Server orders and customer accounts will remain unchanged.')) { setCart({}); setWishlist([]); setNotice('Local cart and wishlist cleared') } }}>Clear this browser’s cart and wishlist</button></>}
       </section></div></main>}
 
     <footer className="site-footer"><a className="brand brand-footer" href="#"><span className="brand-mark">s.</span><span>shoppy<span className="brand-dot">.</span><small>GIFTS MADE PERSONAL</small></span></a><span>Made with a little extra love. © {new Date().getFullYear()} Shoppy.</span><span>Thoughtful gifts, happy hearts.</span></footer>
