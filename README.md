@@ -11,7 +11,7 @@ Shoppy is a responsive personalised-gifting storefront and store-operations work
 - Design Studio: admin uploads transparent PNG frame artwork, defines one photo-window rectangle, sets print dimensions and publishes a template.
 - Customers can upload a photo, adjust crop/zoom, add a message, preview a composition and export a 300-DPI PNG.
 - Customer source photo, print artwork and preview can be uploaded to private S3-compatible storage; order records store object keys.
-- Orders are created against server-side product prices and stock, and admins can update fulfilment status.
+- Orders are created against server-side product prices and stock, require a signed-in customer, validate delivery/contact/artwork ownership, reject duplicate product lines and enforce valid fulfilment status transitions. Product, design, order and role changes require confirmation in the UI.
 - PostgreSQL persistence through SQLAlchemy and Alembic migrations.
 
 ## Frontend local setup
