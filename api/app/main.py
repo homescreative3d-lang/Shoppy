@@ -487,6 +487,38 @@ def create_download_url(key: str = Query(min_length=8, max_length=1000), db: Ses
     return {"download_url": url, "expires_in": 600}
 
 
+
+
+@app.post("/api/v1/admin/storage/initialize")
+def initialize_private_storage(_: User = Depends(admin_user)):
+    s3 = storage_client()
+    try:
+        s3.head_bucket(Bucket=settings.s3_bucket)
+        created = False
+    except Exception:
+        try:
+            s3.create_bucket(Bucket=settings.s3_bucket)
+            created = True
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="Could not create or access the configured private media bucket") from exc
+    try:
+        s3.put_bucket_cors(
+            Bucket=settings.s3_bucket,
+            CORSConfiguration={
+                "CORSRules": [{
+                    "AllowedOrigins": ["https://shoppy-storefront.onrender.com", "http://localhost:5173"],
+                    "AllowedMethods": ["GET", "PUT", "HEAD"],
+                    "AllowedHeaders": ["*"],
+                    "ExposeHeaders": ["ETag"],
+                    "MaxAgeSeconds": 3600,
+                }]
+            },
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Bucket exists, but its browser CORS policy could not be configured") from exc
+    return {"bucket": settings.s3_bucket, "access": "private", "created": created, "cors": "configured"}
+
+
 @app.get("/api/v1/design-templates", response_model=list[TemplateOut])
 def list_templates(product_id: str | None = None, db: Session = Depends(get_db)):
     stmt = select(DesignTemplate).where(DesignTemplate.published.is_(True))
