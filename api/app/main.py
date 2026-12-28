@@ -193,6 +193,14 @@ class ProductIn(BaseModel):
     image_url: str = Field(min_length=8, max_length=2000)
     stock: int = Field(default=0, ge=0, le=100000)
 
+    @field_validator("image_url")
+    @classmethod
+    def valid_image_url(cls, value: str) -> str:
+        parsed = urlparse(value)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError("Image URL must be an absolute HTTP or HTTPS URL")
+        return value
+
 
 class ProductOut(ProductIn):
     model_config = ConfigDict(from_attributes=True)
@@ -240,13 +248,13 @@ class UploadIn(BaseModel):
 
 
 class OrderLineIn(BaseModel):
-    product_id: str
+    product_id: str = Field(min_length=1, max_length=64)
     quantity: int = Field(ge=1, le=20)
     personalisation_text: str = Field(default="", max_length=500)
     template_id: str | None = None
-    source_photo_key: str = ""
-    print_artwork_key: str = ""
-    preview_key: str = ""
+    source_photo_key: str = Field(default="", max_length=1000)
+    print_artwork_key: str = Field(default="", max_length=1000)
+    preview_key: str = Field(default="", max_length=1000)
     design_metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -256,6 +264,14 @@ class OrderIn(BaseModel):
     phone: str = Field(default="", max_length=30)
     shipping_address: dict[str, Any]
     items: list[OrderLineIn] = Field(min_length=1, max_length=30)
+
+    @field_validator("phone")
+    @classmethod
+    def valid_phone(cls, value: str) -> str:
+        digits = "".join(ch for ch in value if ch.isdigit())
+        if value and not 10 <= len(digits) <= 15:
+            raise ValueError("Phone number must contain 10–15 digits")
+        return value
 
     @field_validator("shipping_address")
     @classmethod
@@ -462,6 +478,7 @@ def create_download_url(key: str = Query(min_length=8, max_length=1000), db: Ses
             raise HTTPException(status_code=403, detail="You cannot access this media object")
     s3 = storage_client()
     try:
+        s3.head_object(Bucket=settings.s3_bucket, Key=key)
         url = s3.generate_presigned_url("get_object", Params={"Bucket": settings.s3_bucket, "Key": key}, ExpiresIn=600)
     except Exception:
         raise HTTPException(status_code=404, detail="Media object not found")
