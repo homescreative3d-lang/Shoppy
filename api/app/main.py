@@ -450,6 +450,8 @@ def delete_template(template_id: str, db: Session = Depends(get_db), _: User = D
 
 @app.post("/api/v1/orders", response_model=OrderOut, status_code=201)
 def create_order(data: OrderIn, db: Session = Depends(get_db), user: User = Depends(bearer_user)):
+    if data.email.lower() != user.email:
+        raise HTTPException(status_code=403, detail="Order email must match the signed-in account")
     order_lines: list[OrderItem] = []
     total = Decimal("0.00")
     for line in data.items:
@@ -462,6 +464,9 @@ def create_order(data: OrderIn, db: Session = Depends(get_db), user: User = Depe
             if not template or not template.published or template.product_id not in (None, product.id):
                 raise HTTPException(status_code=400, detail=f"Design is not available for {product.name}")
             template_name = template.name
+        for object_key in (line.source_photo_key, line.print_artwork_key, line.preview_key):
+            if object_key and not object_key.startswith(f"users/{user.id}/"):
+                raise HTTPException(status_code=403, detail="Order artwork must belong to your account")
         total += product.price * line.quantity
         order_lines.append(OrderItem(product_id=product.id, product_name=product.name, unit_price=product.price, quantity=line.quantity, personalisation_text=line.personalisation_text, template_id=line.template_id, template_name=template_name, source_photo_key=line.source_photo_key, print_artwork_key=line.print_artwork_key, preview_key=line.preview_key, design_metadata=line.design_metadata))
     order = Order(order_number="SH-" + uuid.uuid4().hex[:10].upper(), user_id=user.id, customer_name=data.customer_name, email=data.email.lower(), phone=data.phone, shipping_address=data.shipping_address, subtotal=total, items=order_lines)
