@@ -318,7 +318,7 @@ def template_public_url(key: str) -> str:
 
 
 app = FastAPI(title="Shoppy API", version="1.0.0", description="Storefront, personalisation, order and admin APIs")
-app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in settings.cors_origins.split(",") if x.strip()], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in settings.cors_origins.split(",") if x.strip()], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
 
 @app.get("/healthz")
