@@ -3,7 +3,7 @@ import {
   ArrowRight, Search, ShoppingBag, Heart, Menu, X, Sparkles,
   Package, LayoutDashboard, ShoppingCart, Users, Settings, Plus,
   Star, SlidersHorizontal, Gift, Camera, ChevronRight,
-  ImagePlus, ChartNoAxesCombined, CircleUserRound,
+  ImagePlus, ChartNoAxesCombined, CircleUserRound, Minus, Trash2,
 } from 'lucide-react'
 import { categories, products, type Product } from './data/products'
 
@@ -16,13 +16,32 @@ function App() {
   const [cart, setCart] = useState<Record<string, number>>({})
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [isBagOpen, setIsBagOpen] = useState(false)
+  const [wishlist, setWishlist] = useState<string[]>([])
 
   const cartCount = Object.values(cart).reduce((sum, count) => sum + count, 0)
+  const cartItems = products.filter((product) => cart[product.id])
+  const subtotal = cartItems.reduce((sum, product) => sum + product.price * cart[product.id], 0)
   const visibleProducts = useMemo(() => products.filter((product) => {
     const matchesCategory = activeCategory === 'All gifts' || product.category === activeCategory
     const matchesQuery = `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase())
     return matchesCategory && matchesQuery
   }), [activeCategory, query])
+
+  const changeQuantity = (productId: string, delta: number) => {
+    setCart((current) => {
+      const next = (current[productId] ?? 0) + delta
+      const updated = { ...current }
+      if (next <= 0) delete updated[productId]
+      else updated[productId] = next
+      return updated
+    })
+  }
+
+  const toggleWishlist = (productId: string) => {
+    setWishlist((current) => current.includes(productId) ? current.filter((id) => id !== productId) : [...current, productId])
+  }
 
   const addToCart = (product: Product) => {
     setCart((current) => ({ ...current, [product.id]: (current[product.id] ?? 0) + 1 }))
@@ -45,7 +64,7 @@ function App() {
         <div className="header-actions">
           <label className="header-search"><Search size={17} /><input aria-label="Search gifts" placeholder="Find something lovely..." value={query} onChange={(event) => setQuery(event.target.value)} /></label>
           <button className="icon-button" aria-label="Wishlist"><Heart /></button>
-          <button className="icon-button bag-button" aria-label={`Shopping bag, ${cartCount} items`}><ShoppingBag /><span>{cartCount}</span></button>
+          <button className="icon-button bag-button" aria-label={`Shopping bag, ${cartCount} items`} onClick={() => setIsBagOpen(true)}><ShoppingBag /><span>{cartCount}</span></button>
           <button className="admin-switch" onClick={() => setView(view === 'store' ? 'admin' : 'store')}>{view === 'store' ? 'Admin' : 'Store'} <ArrowRight size={14} /></button>
         </div>
       </header>
@@ -76,9 +95,9 @@ function App() {
             <div className="section-heading"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Little things. <em>Big feelings.</em></h2></div><button className="filter-button" onClick={() => { setActiveCategory('All gifts'); setQuery('') }}><SlidersHorizontal size={16} /> Clear filters</button></div>
             <div className="product-grid">
               {visibleProducts.map((product) => <article className="product-card" key={product.id}>
-                <div className="product-image"><img src={product.image} alt={product.name} loading="lazy" />{product.tag && <span className="product-tag">{product.tag}</span>}<button className="wish-button" aria-label={`Save ${product.name}`}><Heart size={17} /></button><button className="quick-add" onClick={() => addToCart(product)}><Plus size={16} /> Quick add</button></div>
+                <div className="product-image"><img src={product.image} alt={product.name} loading="lazy" />{product.tag && <span className="product-tag">{product.tag}</span>}<button className={wishlist.includes(product.id) ? 'wish-button is-saved' : 'wish-button'} aria-label={`${wishlist.includes(product.id) ? 'Remove' : 'Save'} ${product.name}`} onClick={() => toggleWishlist(product.id)}><Heart size={17} fill={wishlist.includes(product.id) ? 'currentColor' : 'none'} /></button><button className="quick-add" onClick={() => addToCart(product)}><Plus size={16} /> Quick add</button><button className="view-details" onClick={() => setSelectedProduct(product)}>View details</button></div>
                 <div className="product-meta"><span>{product.category}</span><span className="rating"><Star size={12} fill="currentColor" /> {product.rating}</span></div>
-                <h3>{product.name}</h3><div className="price"><strong>₹{product.price.toLocaleString('en-IN')}</strong>{product.oldPrice && <del>₹{product.oldPrice.toLocaleString('en-IN')}</del>}</div>
+                <h3><button className="product-title-button" onClick={() => setSelectedProduct(product)}>{product.name}</button></h3><div className="price"><strong>₹{product.price.toLocaleString('en-IN')}</strong>{product.oldPrice && <del>₹{product.oldPrice.toLocaleString('en-IN')}</del>}</div>
               </article>)}
             </div>
             {visibleProducts.length === 0 && <div className="empty-state">No gifts found. Try another search or category.</div>}
@@ -94,8 +113,10 @@ function App() {
         </main>
       ) : <AdminDashboard onBack={() => setView('store')} cartCount={cartCount} />}
 
+      {selectedProduct && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedProduct(null)}><section className="product-modal" role="dialog" aria-modal="true" aria-label={selectedProduct.name} onClick={(event) => event.stopPropagation()}><button className="modal-close" aria-label="Close product details" onClick={() => setSelectedProduct(null)}><X /></button><img src={selectedProduct.image} alt={selectedProduct.name} /><div className="modal-copy"><span className="eyebrow">{selectedProduct.category}</span><h2>{selectedProduct.name}</h2><div className="modal-rating"><Star size={14} fill="currentColor" /> {selectedProduct.rating} · Thoughtfully made</div><strong className="modal-price">₹{selectedProduct.price.toLocaleString('en-IN')}</strong><p>A keepsake made to celebrate the people and moments you never want to forget. Add your personal touch and make it unmistakably theirs.</p><ul><li>Made with care and attention to detail</li><li>Personalisation options planned for the next release</li><li>Secure checkout will be added with the store API</li></ul><button className="button button-dark" onClick={() => { addToCart(selectedProduct); setSelectedProduct(null); setIsBagOpen(true) }}>Add to bag <ShoppingBag size={16} /></button></div></section></div>}
+      {isBagOpen && <div className="drawer-backdrop" onClick={() => setIsBagOpen(false)}><aside className="bag-drawer" role="dialog" aria-modal="true" aria-label="Shopping bag" onClick={(event) => event.stopPropagation()}><div className="drawer-heading"><div><span className="eyebrow">YOUR LITTLE FINDS</span><h2>Shopping bag ({cartCount})</h2></div><button className="modal-close" aria-label="Close bag" onClick={() => setIsBagOpen(false)}><X /></button></div>{cartItems.length ? <><div className="bag-items">{cartItems.map((product) => <div className="bag-item" key={product.id}><img src={product.image} alt={product.name} /><div className="bag-item-info"><strong>{product.name}</strong><span>₹{product.price.toLocaleString('en-IN')}</span><div className="quantity-control"><button aria-label={`Decrease ${product.name} quantity`} onClick={() => changeQuantity(product.id, -1)}><Minus size={13} /></button><span>{cart[product.id]}</span><button aria-label={`Increase ${product.name} quantity`} onClick={() => changeQuantity(product.id, 1)}><Plus size={13} /></button><button className="remove-item" aria-label={`Remove ${product.name}`} onClick={() => changeQuantity(product.id, -cart[product.id])}><Trash2 size={14} /></button></div></div></div>)}</div><div className="bag-summary"><div><span>Subtotal</span><strong>₹{subtotal.toLocaleString('en-IN')}</strong></div><small>Shipping and taxes will be calculated at checkout.</small><button className="button button-dark" onClick={() => setNotice('Checkout will be enabled after the backend and payment integration.')}>Continue to checkout <ArrowRight size={16} /></button></div></> : <div className="bag-empty"><ShoppingBag size={34} /><h3>Your bag is waiting for a little lovely.</h3><p>Explore the collection and add a gift to get started.</p><button className="button button-dark" onClick={() => setIsBagOpen(false)}>Explore gifts</button></div>}</aside></div>}
       <footer className="site-footer"><a className="brand brand-footer" href="#"><span className="brand-mark">s.</span><span>shoppy<span className="brand-dot">.</span><small>GIFTS MADE PERSONAL</small></span></a><span>Made with a little extra love. © {new Date().getFullYear()} Shoppy.</span><span>Thoughtful gifts, happier moments.</span></footer>
-      <nav className="mobile-bottom-nav"><button onClick={() => setView('store')}><Gift /><span>Discover</span></button><button onClick={() => document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' })}><Search /><span>Explore</span></button><button onClick={() => setNotice('Your bag has ' + cartCount + ' item(s). Checkout will be enabled in a later phase.')}><ShoppingBag /><span>Bag ({cartCount})</span></button><button onClick={() => setView('admin')}><CircleUserRound /><span>Account</span></button></nav>
+      <nav className="mobile-bottom-nav"><button onClick={() => setView('store')}><Gift /><span>Discover</span></button><button onClick={() => document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' })}><Search /><span>Explore</span></button><button onClick={() => setIsBagOpen(true)}><ShoppingBag /><span>Bag ({cartCount})</span></button><button onClick={() => setView('admin')}><CircleUserRound /><span>Account</span></button></nav>
       {notice && <div className="toast" role="status">{notice}</div>}
     </div>
   )
