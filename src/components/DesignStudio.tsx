@@ -49,7 +49,7 @@ export default function DesignStudio({ mode, onClose, onAddToCart, productId, pr
   const editDesign = (item: DesignTemplate) => { setActiveId(item.id); setDraft({ ...item }); setError('') }
   const uploadOverlay = async (file?: File) => {
     if (!file) return
-    if (file.type !== 'image/png') { setError('Please upload a transparent PNG frame artwork.'); return }
+    if (file.type !== 'image/png' || !file.name.toLowerCase().endsWith('.png')) { setError('Please upload a transparent PNG frame artwork.'); return }
     if (file.size > 8 * 1024 * 1024) { setError('Frame artwork must be 8 MB or smaller.'); return }
     if (!token) { setError('Sign in as an administrator before uploading frame artwork.'); return }
     try { setBusy(true); const [overlay, overlayKey] = await Promise.all([readFile(file), uploadPrivateImage(file, token)]); updateDraft({ overlay, overlayKey }); setError('') } catch (e) { setError(e instanceof Error ? e.message : 'Could not upload the artwork.') } finally { setBusy(false) }
@@ -58,6 +58,8 @@ export default function DesignStudio({ mode, onClose, onAddToCart, productId, pr
     if (!draft?.name.trim()) { setError('Give this design a name before saving.'); return }
     if (!draft.overlayKey) { setError('Upload a transparent PNG frame artwork first.'); return }
     if (!token) { setError('Administrator sign-in is required to save templates.'); return }
+    if (draft.slot.x + draft.slot.width > 100 || draft.slot.y + draft.slot.height > 100 || draft.slot.width <= 0 || draft.slot.height <= 0 || draft.widthMm < 30 || draft.widthMm > 400 || draft.heightMm < 30 || draft.heightMm > 400) { setError('Check photo-window position and print dimensions (30–400 mm).'); return }
+    if (!window.confirm(`Confirm ${draft.id ? 'updating' : 'creating'} “${draft.name.trim()}” ${draft.published ? 'and publishing it' : 'as a draft'}?`)) return
     try {
       setBusy(true)
       const payload = { name: draft.name.trim(), product_id: draft.productId || null, overlay_key: draft.overlayKey, slot: draft.slot, width_mm: draft.widthMm, height_mm: draft.heightMm, published: draft.published }
@@ -73,7 +75,7 @@ export default function DesignStudio({ mode, onClose, onAddToCart, productId, pr
   }
   const selectPhoto = async (file?: File) => {
     if (!file) return
-    if (!file.type.startsWith('image/')) { setError('Choose an image file.'); return }
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { setError('Choose an image file.'); return }
     if (file.size > 15 * 1024 * 1024) { setError('Customer photos must be 15 MB or smaller.'); return }
     if (!token) { setError('Sign in or create a customer account before uploading a personal photo.'); return }
     try { setPhoto(await readFile(file)); setPhotoFile(file); setPhotoName(file.name); setZoom(1); setOffsetX(0); setOffsetY(0); setError('') } catch { setError('Could not read the selected photo.') }
