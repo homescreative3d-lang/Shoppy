@@ -117,7 +117,7 @@ export default function DesignStudio({ mode, onClose, onAddToCart, productId, pr
         <div className="design-control-section"><b>Adjust your photo</b><label>Zoom <input type="range" min="1" max="2.5" step=".05" value={zoom} onChange={e => setZoom(Number(e.target.value))}/></label><label>Horizontal position <input type="range" min="-40" max="40" value={offsetX} onChange={e => setOffsetX(Number(e.target.value))}/></label><label>Vertical position <input type="range" min="-40" max="40" value={offsetY} onChange={e => setOffsetY(Number(e.target.value))}/></label></div>
         <label className="design-message-field">Add a name or short message (optional)<input maxLength={48} value={message} onChange={e => setMessage(e.target.value)} placeholder="e.g. Our favourite memories"/></label>
         <p className="design-print-note"><Sparkles size={15}/> Preview is rendered at 300 DPI based on this template's print dimensions.</p>
-        {error && <p className="design-error">{error}</p>}<button className="button button-dark design-add-button" disabled={!photo} onClick={() => void exportPreview()} disabled={!photo || busy}><Check size={16}/> Use this design & add to bag</button>
+        {error && <p className="design-error">{error}</p>}<button className="button button-dark design-add-button" onClick={() => void exportPreview()} disabled={!photo || busy}><Check size={16}/> Use this design & add to bag</button>
       </div></div></> : <div className="design-empty"><ImagePlus size={35}/><h3>No published designs yet</h3><p>Our team is preparing a frame design for this product. Please check back soon.</p></div>}
   </div></div>
 }
