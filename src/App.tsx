@@ -125,7 +125,7 @@ function App() {
     if (!window.confirm(`Please confirm your order:\n\n${confirmationLines}\n\nSubtotal: ${money(subtotal)}\nDelivery address: ${customer.address}\n\nPlace this order now? Payment is not collected online.`)) return
     try {
       const order = await api<ApiOrder>('/api/v1/orders', { method: 'POST', body: JSON.stringify({ customer_name: customer.name, email: customer.email, phone: customer.phone, shipping_address: { address: customer.address }, items: cartRows.map(p => ({ product_id: p.id, quantity: cart[p.id].quantity, personalisation_text: cart[p.id].customText ?? cart[p.id].customization?.message ?? '', template_id: cart[p.id].customization?.templateId || null, source_photo_key: cart[p.id].customization?.sourcePhotoKey ?? '', print_artwork_key: cart[p.id].customization?.printArtworkKey ?? '', preview_key: cart[p.id].customization?.previewKey ?? '', design_metadata: cart[p.id].customization ? { template_name: cart[p.id].customization?.templateName, photo_name: cart[p.id].customization?.photoName } : {} })) }) }, authToken)
-      setOrders(o => [mapOrder(order), ...o]); setCart({}); setCheckoutOpen(false); setBagOpen(false); setNotice('Order ' + order.order_number + ' placed successfully')
+      setOrders(o => [mapOrder(order), ...o]); setCart({}); setCheckoutOpen(false); setBagOpen(false); setNotice('Order ' + order.order_number + ' confirmed · total ' + money(Number(order.subtotal)))
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Could not place order') }
   }
   const updateStatus = async (id: string, status: OrderStatus) => {
