@@ -9,3 +9,5 @@ pwdlib[argon2]==0.2.1
 python-multipart==0.0.20
 boto3==1.37.23
 email-validator==2.2.0
+pytest==8.3.5
+httpx==0.28.1
