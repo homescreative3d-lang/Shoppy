@@ -14,7 +14,7 @@ from boto3 import client as boto_client
 from botocore.config import Config
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pwdlib import PasswordHash
 from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, JSON, Numeric, String, Text, create_engine, select
@@ -193,6 +193,19 @@ class ProductIn(BaseModel):
     image_url: str = Field(min_length=8, max_length=2000)
     stock: int = Field(default=0, ge=0, le=100000)
 
+    @field_validator("name", "category")
+    @classmethod
+    def nonblank_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("This field cannot be blank")
+        return value.strip()
+
+    @model_validator(mode="after")
+    def compare_price_is_higher(self):
+        if self.old_price is not None and self.old_price <= self.price:
+            raise ValueError("Compare-at price must be higher than the selling price")
+        return self
+
     @field_validator("image_url")
     @classmethod
     def valid_image_url(cls, value: str) -> str:
@@ -216,6 +229,13 @@ class TemplateIn(BaseModel):
     width_mm: int = Field(ge=30, le=400)
     height_mm: int = Field(ge=30, le=400)
     published: bool = False
+
+    @field_validator("name")
+    @classmethod
+    def nonblank_name(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Design name cannot be blank")
+        return value.strip()
 
     @field_validator("slot")
     @classmethod
@@ -264,6 +284,13 @@ class OrderIn(BaseModel):
     phone: str = Field(default="", max_length=30)
     shipping_address: dict[str, Any]
     items: list[OrderLineIn] = Field(min_length=1, max_length=30)
+
+    @field_validator("customer_name")
+    @classmethod
+    def nonblank_customer_name(cls, value: str) -> str:
+        if len(value.strip()) < 2:
+            raise ValueError("Customer name must contain at least two characters")
+        return value.strip()
 
     @field_validator("phone")
     @classmethod
@@ -623,6 +650,16 @@ def admin_orders(db: Session = Depends(get_db), _: User = Depends(admin_user)):
 def update_order_status(order_id: str, data: StatusIn, db: Session = Depends(get_db), _: User = Depends(admin_user)):
     order = db.get(Order, order_id) or db.scalar(select(Order).where(Order.order_number == order_id))
     if not order: raise HTTPException(status_code=404, detail="Order not found")
+    allowed_transitions = {
+        OrderStatus.new: {OrderStatus.confirmed, OrderStatus.cancelled},
+        OrderStatus.confirmed: {OrderStatus.preparing, OrderStatus.cancelled},
+        OrderStatus.preparing: {OrderStatus.shipped, OrderStatus.cancelled},
+        OrderStatus.shipped: {OrderStatus.delivered},
+        OrderStatus.delivered: set(),
+        OrderStatus.cancelled: set(),
+    }
+    if data.status != order.status and data.status not in allowed_transitions[order.status]:
+        raise HTTPException(status_code=409, detail=f"Cannot move an order from {order.status.value} to {data.status.value}")
     order.status = data.status
     db.commit(); db.refresh(order)
     return order
