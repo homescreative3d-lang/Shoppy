@@ -488,7 +488,7 @@ def admin_orders(db: Session = Depends(get_db), _: User = Depends(admin_user)):
 
 @app.patch("/api/v1/admin/orders/{order_id}/status", response_model=OrderOut)
 def update_order_status(order_id: str, data: StatusIn, db: Session = Depends(get_db), _: User = Depends(admin_user)):
-    order = db.get(Order, order_id)
+    order = db.get(Order, order_id) or db.scalar(select(Order).where(Order.order_number == order_id))
     if not order: raise HTTPException(status_code=404, detail="Order not found")
     order.status = data.status
     db.commit(); db.refresh(order)
