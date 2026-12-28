@@ -37,8 +37,8 @@ export default function DesignStudio({ mode, onClose, onAddToCart, productId, pr
   const editDesign = (item: DesignTemplate) => { setActiveId(item.id); setDraft({ ...item }); setError('') }
   const uploadOverlay = async (file?: File) => {
     if (!file) return
-    if (!['image/png', 'image/jpeg'].includes(file.type)) { setError('Please upload a PNG or JPG frame artwork.'); return }
-    if (file.size > 8 * 1024 * 1024) { setError('Frame artwork must be 8 MB or smaller.'); return }
+    if (file.type !== 'image/png') { setError('Please upload a transparent PNG frame artwork.'); return }
+    if (file.size > 3 * 1024 * 1024) { setError('Frame artwork must be 3 MB or smaller for this local prototype.'); return }
     try { updateDraft({ overlay: await readFile(file) }); setError('') } catch { setError('Could not read the uploaded artwork.') }
   }
   const saveDesign = () => {
@@ -54,7 +54,7 @@ export default function DesignStudio({ mode, onClose, onAddToCart, productId, pr
   const selectPhoto = async (file?: File) => {
     if (!file) return
     if (!file.type.startsWith('image/')) { setError('Choose an image file.'); return }
-    if (file.size > 15 * 1024 * 1024) { setError('Customer photos must be 15 MB or smaller.'); return }
+    if (file.size > 3 * 1024 * 1024) { setError('Customer photos must be 3 MB or smaller for this local prototype.'); return }
     try { setPhoto(await readFile(file)); setPhotoName(file.name); setZoom(1); setOffsetX(0); setOffsetY(0); setError('') } catch { setError('Could not read the selected photo.') }
   }
   const exportPreview = async () => {
@@ -94,7 +94,7 @@ export default function DesignStudio({ mode, onClose, onAddToCart, productId, pr
 
   const template = published.find(t => t.id === customerTemplateId) ?? published[0]
   return <div className="design-customer-shell"><div className="design-customer-card"><div className="design-customer-head"><div><span className="eyebrow">MAKE IT YOURS</span><h2>Create your keepsake</h2><p>{productName ?? 'Choose a frame design, add your photo and preview your gift.'}</p></div><button className="modal-close" onClick={onClose}><X/></button></div>
-    {published.length ? <><div className="design-customer-grid"><div className="design-preview-column"><div className="design-canvas customer-canvas">{photo && template && <img className="design-photo" src={photo} alt="Your uploaded photo" style={{ left: template.slot.x + '%', top: template.slot.y + '%', width: template.slot.width + '%', height: template.slot.height + '%', transform: 'scale(' + zoom + ') translate(' + offsetX + '%, ' + offsetY + '%)' }}/ >}{template?.overlay && <img className="design-overlay" src={template.overlay} alt="Selected frame design"/>}{!photo && <div className="design-photo-placeholder"><ImagePlus size={30}/><span>Your photo will appear here</span></div>}</div><div className="design-template-choices">{published.map(t => <button key={t.id} className={t.id === template?.id ? 'active' : ''} onClick={() => setCustomerTemplateId(t.id)}>{t.overlay && <img src={t.overlay} alt=""/>}<span>{t.name}</span></button>)}</div></div>
+    {published.length ? <><div className="design-customer-grid"><div className="design-preview-column"><div className="design-canvas customer-canvas">{photo && template && <img className="design-photo" src={photo} alt="Your uploaded photo" style={{ left: template.slot.x + '%', top: template.slot.y + '%', width: template.slot.width + '%', height: template.slot.height + '%', transform: 'scale(' + zoom + ') translate(' + offsetX + '%, ' + offsetY + '%)' }}/>}{template?.overlay && <img className="design-overlay" src={template.overlay} alt="Selected frame design"/>}{!photo && <div className="design-photo-placeholder"><ImagePlus size={30}/><span>Your photo will appear here</span></div>}</div><div className="design-template-choices">{published.map(t => <button key={t.id} className={t.id === template?.id ? 'active' : ''} onClick={() => setCustomerTemplateId(t.id)}>{t.overlay && <img src={t.overlay} alt=""/>}<span>{t.name}</span></button>)}</div></div>
       <div className="design-customer-controls"><label className="design-upload customer-upload"><Upload size={18}/> {photo ? 'Change your photo' : 'Upload your photo'}<small>JPG, PNG or HEIC · max 15 MB</small><input type="file" accept="image/*" onChange={e => selectPhoto(e.target.files?.[0])}/></label>
         <div className="design-control-section"><b>Adjust your photo</b><label>Zoom <input type="range" min="1" max="2.5" step=".05" value={zoom} onChange={e => setZoom(Number(e.target.value))}/></label><label>Horizontal position <input type="range" min="-40" max="40" value={offsetX} onChange={e => setOffsetX(Number(e.target.value))}/></label><label>Vertical position <input type="range" min="-40" max="40" value={offsetY} onChange={e => setOffsetY(Number(e.target.value))}/></label></div>
         <label className="design-message-field">Add a name or short message (optional)<input maxLength={48} value={message} onChange={e => setMessage(e.target.value)} placeholder="e.g. Our favourite memories"/></label>
