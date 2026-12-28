@@ -7,9 +7,6 @@ type DesignTemplate = { id: string; name: string; productId: string; overlay: st
 export type DesignResult = { templateName: string; photoName: string; photoDataUrl: string; previewDataUrl: string; message: string; templateId: string; sourcePhotoKey: string; printArtworkKey: string; previewKey: string }
 type Props = { mode: 'admin' | 'customer'; onClose?: () => void; onAddToCart?: (result: DesignResult) => void; productId?: string; productName?: string }
 
-const KEY = 'shoppy-design-templates-v1'
-const seed: DesignTemplate = { id: 'design-blush-frame', name: 'Blush Floral Memory Frame', productId: 'p1', overlay: '', slot: { x: 12, y: 12, width: 76, height: 76 }, widthMm: 200, heightMm: 200, published: false, updatedAt: new Date().toISOString() }
-const load = (): DesignTemplate[] => { try { const value = localStorage.getItem(KEY); return value ? JSON.parse(value) as DesignTemplate[] : [seed] } catch { return [seed] } }
 const readFile = (file: File) => new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('Could not read this file')); reader.readAsDataURL(file) })
 
 export default function DesignStudio({ mode, onClose, onAddToCart, productId, productName }: Props) {
