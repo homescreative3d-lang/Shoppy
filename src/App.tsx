@@ -2,9 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight, Search, ShoppingBag, Heart, Menu, X, Sparkles, Package,
   LayoutDashboard, ShoppingCart, Users, Settings, Plus, Star, Gift, Camera,
-  ChevronRight, ImagePlus, ChartNoAxesCombined, CircleUserRound, Minus,
-  Trash2, Pencil, Truck, Check, Upload, LogOut, Eye, Boxes, ClipboardList,
-  BadgeIndianRupee, WandSparkles, MapPin, Phone, Mail, ShieldCheck,
+  ChevronRight, ImagePlus, Minus, Trash2, Pencil, Truck, Upload, Boxes,
+  ClipboardList, BadgeIndianRupee, MapPin, Phone, Mail, ShieldCheck,
 } from 'lucide-react'
 import { categories, products as initialProducts, type Product } from './data/products'
 
@@ -47,7 +46,7 @@ function App() {
   const cartRows = items.filter(p => cart[p.id]?.quantity)
   const subtotal = cartRows.reduce((n, p) => n + p.price * cart[p.id].quantity, 0)
   const visible = useMemo(() => items.filter(p => (activeCategory === 'All gifts' || p.category === activeCategory) && `${p.name} ${p.category}`.toLowerCase().includes(query.toLowerCase())), [items, activeCategory, query])
-  const customers = [...new Map(orders.map(o => [o.email, o])).values()]
+  const customers = [...new Map(orders.map(o => [o.email, o] as const)).values()]
   const revenue = orders.filter(o => o.status !== 'Cancelled').reduce((n, o) => n + o.total, 0)
   const add = (p: Product, customText?: string) => {
     setCart(c => ({ ...c, [p.id]: { quantity: (c[p.id]?.quantity ?? 0) + 1, customText: customText || c[p.id]?.customText } }))
