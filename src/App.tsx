@@ -136,7 +136,7 @@ function App() {
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Sign-in failed') } finally { setAuthBusy(false) }
   }
   const signOut = () => { localStorage.removeItem('shoppy-auth-token'); localStorage.removeItem('shoppy-auth-user'); setAuthToken(''); setAuthUser(null); setView('store'); setNotice('Signed out') }
-  const adminTabs:  const adminTabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }, { id: 'products', label: 'Products', icon: Boxes }, { id: 'designs', label: 'Design Studio', icon: Layers3 }, { id: 'orders', label: 'Orders', icon: ClipboardList }, { id: 'customers', label: 'Customers', icon: Users }, { id: 'settings', label: 'Store settings', icon: Settings }]
+  const adminTabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }, { id: 'products', label: 'Products', icon: Boxes }, { id: 'designs', label: 'Design Studio', icon: Layers3 }, { id: 'orders', label: 'Orders', icon: ClipboardList }, { id: 'customers', label: 'Customers', icon: Users }, { id: 'settings', label: 'Store settings', icon: Settings }]
 
   return <div className="app-shell">
     <div className="announcement"><Sparkles size={14}/> Thoughtful gifts, wrapped with a little extra love <span>Discover something lovely <ArrowRight size={13}/></span></div>
@@ -149,7 +149,7 @@ function App() {
         <button className="icon-button" aria-label="Wishlist" onClick={() => { setView('store'); setNotice(`${wishlist.length} saved favourite(s)`) }}><Heart/><span className="header-count">{wishlist.length}</span></button>
         <button className="icon-button bag-button" aria-label={`Shopping bag, ${cartCount} items`} onClick={() => setBagOpen(true)}><ShoppingBag/><span>{cartCount}</span></button>
         <button className="admin-switch" onClick={() => { if (view === 'admin') { setView('store'); return } if (authUser?.role === 'admin') { setView('admin'); setTab('overview') } else { setAuthMode('login'); setAuthOpen(true) } }}>{view === 'store' ? 'Admin sign in' : 'View store'} <ArrowRight size={14}/></button>
-        {authUser ? <button className="admin-switch" onClick={signOut}>{authUser.full_name} · Sign out</button> : <button className="admin-switch" onClick={() => { setAuthMode('login'); setAuthOpen(true) }}>Account</button>
+        {authUser ? <button className="admin-switch" onClick={signOut}>{authUser.full_name} · Sign out</button> : <button className="admin-switch" onClick={() => { setAuthMode('login'); setAuthOpen(true) }}>Account</button>}
       </div>
     </header>
 
