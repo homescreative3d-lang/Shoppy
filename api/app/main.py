@@ -660,6 +660,12 @@ def update_order_status(order_id: str, data: StatusIn, db: Session = Depends(get
     }
     if data.status != order.status and data.status not in allowed_transitions[order.status]:
         raise HTTPException(status_code=409, detail=f"Cannot move an order from {order.status.value} to {data.status.value}")
+    if data.status == OrderStatus.cancelled and order.status != OrderStatus.cancelled:
+        for item in order.items:
+            if item.product_id:
+                product = db.scalar(select(Product).where(Product.id == item.product_id).with_for_update())
+                if product:
+                    product.stock += item.quantity
     order.status = data.status
     db.commit(); db.refresh(order)
     return order
