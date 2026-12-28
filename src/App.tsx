@@ -109,7 +109,7 @@ function App() {
     const order = orders.find(x => x.id === id)
     if (!order) return
     try {
-      const updated = await api<ApiOrder>('/api/v1/admin/orders/' + order.id.replace(/^SH-/, '') + '/status', { method: 'PATCH', body: JSON.stringify({ status: status.toLowerCase() }) }, authToken)
+      const updated = await api<ApiOrder>('/api/v1/admin/orders/' + order.id + '/status', { method: 'PATCH', body: JSON.stringify({ status: status.toLowerCase() }) }, authToken)
       setOrders(o => o.map(x => x.id === id ? mapOrder(updated) : x)); setNotice('Order status updated to ' + status)
     } catch (e) { setNotice(e instanceof Error ? e.message : 'Could not update order status') }
   }
