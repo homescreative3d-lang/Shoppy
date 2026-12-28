@@ -449,7 +449,7 @@ def delete_template(template_id: str, db: Session = Depends(get_db), _: User = D
 
 
 @app.post("/api/v1/orders", response_model=OrderOut, status_code=201)
-def create_order(data: OrderIn, db: Session = Depends(get_db)):
+def create_order(data: OrderIn, db: Session = Depends(get_db), user: User = Depends(bearer_user)):
     order_lines: list[OrderItem] = []
     total = Decimal("0.00")
     for line in data.items:
@@ -464,7 +464,7 @@ def create_order(data: OrderIn, db: Session = Depends(get_db)):
             template_name = template.name
         total += product.price * line.quantity
         order_lines.append(OrderItem(product_id=product.id, product_name=product.name, unit_price=product.price, quantity=line.quantity, personalisation_text=line.personalisation_text, template_id=line.template_id, template_name=template_name, source_photo_key=line.source_photo_key, print_artwork_key=line.print_artwork_key, preview_key=line.preview_key, design_metadata=line.design_metadata))
-    order = Order(order_number="SH-" + uuid.uuid4().hex[:10].upper(), customer_name=data.customer_name, email=data.email.lower(), phone=data.phone, shipping_address=data.shipping_address, subtotal=total, items=order_lines)
+    order = Order(order_number="SH-" + uuid.uuid4().hex[:10].upper(), user_id=user.id, customer_name=data.customer_name, email=data.email.lower(), phone=data.phone, shipping_address=data.shipping_address, subtotal=total, items=order_lines)
     for line in data.items:
         product = db.get(Product, line.product_id)
         product.stock -= line.quantity
