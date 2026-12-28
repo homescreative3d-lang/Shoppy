@@ -1,139 +1,113 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  ArrowRight, Search, ShoppingBag, Heart, Menu, X, Sparkles,
-  Package, LayoutDashboard, ShoppingCart, Users, Settings, Plus,
-  Star, SlidersHorizontal, Gift, Camera, ChevronRight,
-  ImagePlus, ChartNoAxesCombined, CircleUserRound, Minus, Trash2,
+  ArrowRight, Search, ShoppingBag, Heart, Menu, X, Sparkles, Package,
+  LayoutDashboard, ShoppingCart, Users, Settings, Plus, Star, Gift, Camera,
+  ChevronRight, ImagePlus, ChartNoAxesCombined, CircleUserRound, Minus,
+  Trash2, Pencil, Truck, Check, Upload, LogOut, Eye, Boxes, ClipboardList,
+  BadgeIndianRupee, WandSparkles, MapPin, Phone, Mail, ShieldCheck,
 } from 'lucide-react'
-import { categories, products, type Product } from './data/products'
+import { categories, products as initialProducts, type Product } from './data/products'
 
-type View = 'store' | 'admin'
+type OrderStatus = 'New' | 'Confirmed' | 'Preparing' | 'Shipped' | 'Delivered' | 'Cancelled'
+type Order = { id: string; createdAt: string; customer: string; email: string; phone: string; address: string; items: { productId: string; name: string; price: number; quantity: number; customText?: string }[]; total: number; status: OrderStatus }
+type Tab = 'overview' | 'products' | 'orders' | 'customers' | 'settings'
+type CartLine = { quantity: number; customText?: string }
+const money = (n: number) => `₹${n.toLocaleString('en-IN')}`
+const read = <T,>(key: string, fallback: T): T => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback } catch { return fallback } }
+const save = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
+const statuses: OrderStatus[] = ['New', 'Confirmed', 'Preparing', 'Shipped', 'Delivered', 'Cancelled']
 
 function App() {
-  const [view, setView] = useState<View>('store')
-  const [activeCategory, setActiveCategory] = useState('All gifts')
+  const [view, setView] = useState<'store' | 'admin'>('store')
+  const [tab, setTab] = useState<Tab>('overview')
+  const [items, setItems] = useState<Product[]>(() => read('shoppy-products', initialProducts))
+  const [cart, setCart] = useState<Record<string, CartLine>>(() => read('shoppy-cart', {}))
+  const [wishlist, setWishlist] = useState<string[]>(() => read('shoppy-wishlist', []))
+  const [orders, setOrders] = useState<Order[]>(() => read('shoppy-orders', []))
   const [query, setQuery] = useState('')
-  const [cart, setCart] = useState<Record<string, number>>({})
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [activeCategory, setActiveCategory] = useState('All gifts')
+  const [selected, setSelected] = useState<Product | null>(null)
+  const [bagOpen, setBagOpen] = useState(false)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [mobileMenu, setMobileMenu] = useState(false)
   const [notice, setNotice] = useState('')
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
-  const [isBagOpen, setIsBagOpen] = useState(false)
-  const [wishlist, setWishlist] = useState<string[]>([])
+  const [customer, setCustomer] = useState({ name: '', email: '', phone: '', address: '' })
+  const [personalText, setPersonalText] = useState('')
+  const [personalImage, setPersonalImage] = useState('')
+  const [productForm, setProductForm] = useState({ id: '', name: '', category: 'Gift boxes', price: '799', oldPrice: '', rating: '4.8', tag: 'New', image: '' })
+  const [editingId, setEditingId] = useState<string | null>(null)
 
-  const cartCount = Object.values(cart).reduce((sum, count) => sum + count, 0)
-  const cartItems = products.filter((product) => cart[product.id])
-  const subtotal = cartItems.reduce((sum, product) => sum + product.price * cart[product.id], 0)
-  const visibleProducts = useMemo(() => products.filter((product) => {
-    const matchesCategory = activeCategory === 'All gifts' || product.category === activeCategory
-    const matchesQuery = `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase())
-    return matchesCategory && matchesQuery
-  }), [activeCategory, query])
+  useEffect(() => { save('shoppy-products', items) }, [items])
+  useEffect(() => { save('shoppy-cart', cart) }, [cart])
+  useEffect(() => { save('shoppy-wishlist', wishlist) }, [wishlist])
+  useEffect(() => { save('shoppy-orders', orders) }, [orders])
+  useEffect(() => { if (!notice) return; const id = window.setTimeout(() => setNotice(''), 2600); return () => window.clearTimeout(id) }, [notice])
 
-  const changeQuantity = (productId: string, delta: number) => {
-    setCart((current) => {
-      const next = (current[productId] ?? 0) + delta
-      const updated = { ...current }
-      if (next <= 0) delete updated[productId]
-      else updated[productId] = next
-      return updated
-    })
+  const cartCount = Object.values(cart).reduce((n, line) => n + line.quantity, 0)
+  const cartRows = items.filter(p => cart[p.id]?.quantity)
+  const subtotal = cartRows.reduce((n, p) => n + p.price * cart[p.id].quantity, 0)
+  const visible = useMemo(() => items.filter(p => (activeCategory === 'All gifts' || p.category === activeCategory) && `${p.name} ${p.category}`.toLowerCase().includes(query.toLowerCase())), [items, activeCategory, query])
+  const customers = [...new Map(orders.map(o => [o.email, o])).values()]
+  const revenue = orders.filter(o => o.status !== 'Cancelled').reduce((n, o) => n + o.total, 0)
+  const add = (p: Product, customText?: string) => {
+    setCart(c => ({ ...c, [p.id]: { quantity: (c[p.id]?.quantity ?? 0) + 1, customText: customText || c[p.id]?.customText } }))
+    setNotice(`${p.name} added to your bag`)
   }
-
-  const toggleWishlist = (productId: string) => {
-    setWishlist((current) => current.includes(productId) ? current.filter((id) => id !== productId) : [...current, productId])
+  const qty = (id: string, delta: number) => setCart(c => { const next = (c[id]?.quantity ?? 0) + delta; const copy = { ...c }; if (next <= 0) delete copy[id]; else copy[id] = { ...copy[id], quantity: next }; return copy })
+  const toggleWish = (id: string) => setWishlist(w => w.includes(id) ? w.filter(x => x !== id) : [...w, id])
+  const startProduct = (p?: Product) => { setEditingId(p?.id ?? null); setProductForm(p ? { id: p.id, name: p.name, category: p.category, price: String(p.price), oldPrice: p.oldPrice ? String(p.oldPrice) : '', rating: String(p.rating), tag: p.tag ?? '', image: p.image } : { id: `p${Date.now()}`, name: '', category: 'Gift boxes', price: '799', oldPrice: '', rating: '4.8', tag: 'New', image: '' }) }
+  const submitProduct = () => {
+    if (!productForm.name.trim() || Number(productForm.price) <= 0 || !productForm.image.trim()) { setNotice('Add a name, valid price and image URL first'); return }
+    const p: Product = { id: editingId ?? productForm.id, name: productForm.name.trim(), category: productForm.category, price: Number(productForm.price), oldPrice: productForm.oldPrice ? Number(productForm.oldPrice) : undefined, rating: Number(productForm.rating) || 4.8, tag: productForm.tag || undefined, image: productForm.image }
+    setItems(current => editingId ? current.map(x => x.id === editingId ? p : x) : [p, ...current])
+    setEditingId(null); setNotice(editingId ? 'Product updated' : 'Product created')
   }
-
-  const addToCart = (product: Product) => {
-    setCart((current) => ({ ...current, [product.id]: (current[product.id] ?? 0) + 1 }))
-    setNotice(`${product.name} added to your bag`)
-    window.setTimeout(() => setNotice(''), 2400)
+  const placeOrder = () => {
+    if (!customer.name.trim() || !customer.email.includes('@') || !customer.address.trim() || cartRows.length === 0) { setNotice('Please complete your name, valid email, address and bag'); return }
+    const order: Order = { id: `SH-${Date.now().toString().slice(-7)}`, createdAt: new Date().toISOString(), ...customer, items: cartRows.map(p => ({ productId: p.id, name: p.name, price: p.price, quantity: cart[p.id].quantity, customText: cart[p.id].customText })), total: subtotal, status: 'New' }
+    setOrders(o => [order, ...o]); setCart({}); setCheckoutOpen(false); setBagOpen(false); setNotice(`Order ${order.id} placed — demo checkout`)
   }
+  const updateStatus = (id: string, status: OrderStatus) => { setOrders(o => o.map(x => x.id === id ? { ...x, status } : x)); setNotice(`Order status updated to ${status}`) }
+  const adminTabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }, { id: 'products', label: 'Products', icon: Boxes }, { id: 'orders', label: 'Orders', icon: ClipboardList }, { id: 'customers', label: 'Customers', icon: Users }, { id: 'settings', label: 'Store settings', icon: Settings }]
 
-  return (
-    <div className="app-shell">
-      <div className="announcement"><Sparkles size={14} /> A little more personal. A lot more memorable. <span>Explore the collection <ArrowRight size={13} /></span></div>
-      <header className="site-header">
-        <button className="icon-button mobile-menu-trigger" aria-label="Open menu" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>{mobileMenuOpen ? <X /> : <Menu />}</button>
-        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setView('store') }}><span className="brand-mark">s.</span><span>shoppy<span className="brand-dot">.</span><small>GIFTS MADE PERSONAL</small></span></a>
-        <nav className={mobileMenuOpen ? 'main-nav is-open' : 'main-nav'}>
-          <a href="#shop" onClick={() => { setView('store'); setMobileMenuOpen(false) }}>Shop all</a>
-          <a href="#shop" onClick={() => { setActiveCategory('Photo frames'); setView('store'); setMobileMenuOpen(false) }}>Photo frames</a>
-          <a href="#personalise" onClick={() => setMobileMenuOpen(false)}>Personalise it</a>
-          <a href="#story" onClick={() => setMobileMenuOpen(false)}>Our story</a>
-        </nav>
-        <div className="header-actions">
-          <label className="header-search"><Search size={17} /><input aria-label="Search gifts" placeholder="Find something lovely..." value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-          <button className="icon-button" aria-label="Wishlist"><Heart /></button>
-          <button className="icon-button bag-button" aria-label={`Shopping bag, ${cartCount} items`} onClick={() => setIsBagOpen(true)}><ShoppingBag /><span>{cartCount}</span></button>
-          <button className="admin-switch" onClick={() => setView(view === 'store' ? 'admin' : 'store')}>{view === 'store' ? 'Admin' : 'Store'} <ArrowRight size={14} /></button>
-        </div>
-      </header>
+  return <div className="app-shell">
+    <div className="announcement"><Sparkles size={14}/> Thoughtful gifts, wrapped with a little extra love <span>Discover something lovely <ArrowRight size={13}/></span></div>
+    <header className="site-header">
+      <button className="icon-button mobile-menu-trigger" aria-label="Toggle menu" onClick={() => setMobileMenu(v => !v)}>{mobileMenu ? <X/> : <Menu/>}</button>
+      <button className="brand brand-button" onClick={() => setView('store')}><span className="brand-mark">s.</span><span>shoppy<span className="brand-dot">.</span><small>GIFTS MADE PERSONAL</small></span></button>
+      <nav className={mobileMenu ? 'main-nav is-open' : 'main-nav'}><a href="#shop" onClick={() => { setView('store'); setMobileMenu(false) }}>Shop all</a><a href="#curated" onClick={() => setView('store')}>Gift boxes</a><a href="#personalise" onClick={() => setView('store')}>Personalise</a><a href="#story" onClick={() => setView('store')}>Our story</a></nav>
+      <div className="header-actions">
+        <label className="header-search"><Search size={17}/><input aria-label="Search gifts" placeholder="Find something lovely..." value={query} onChange={e => setQuery(e.target.value)}/></label>
+        <button className="icon-button" aria-label="Wishlist" onClick={() => { setView('store'); setNotice(`${wishlist.length} saved favourite(s)`) }}><Heart/><span className="header-count">{wishlist.length}</span></button>
+        <button className="icon-button bag-button" aria-label={`Shopping bag, ${cartCount} items`} onClick={() => setBagOpen(true)}><ShoppingBag/><span>{cartCount}</span></button>
+        <button className="admin-switch" onClick={() => { setView(view === 'store' ? 'admin' : 'store'); setTab('overview') }}>{view === 'store' ? 'Admin workspace' : 'View store'} <ArrowRight size={14}/></button>
+      </div>
+    </header>
 
-      {view === 'store' ? (
-        <main>
-          <section className="hero">
-            <div className="hero-copy">
-              <div className="eyebrow"><span /> LITTLE THOUGHTS, BIG FEELINGS</div>
-              <h1>Gifts for every<br /><em>corner of your heart.</em></h1>
-              <p>From tiny surprises to unforgettable keepsakes, build a gift that says what words sometimes can't.</p>
-              <div className="hero-actions"><a className="button button-dark" href="#curated">Explore gift boxes <ArrowRight size={17} /></a><a className="text-link" href="#personalise">Build your own <ChevronRight size={16} /></a></div>
-              <div className="hero-proof"><div className="avatar-stack"><span>♡</span><span>✿</span><span>✦</span></div><div><strong>Thoughtfully picked. Beautifully packed.</strong><small>A little joy, delivered to their door</small></div></div>
-            </div>
-            <div className="hero-art">
-              <img src="https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=1400&q=90" alt="A colourful collection of beautifully wrapped gifts" />
-              <span className="hero-float hero-float-one" aria-hidden="true">✿</span><span className="hero-float hero-float-two" aria-hidden="true">♡</span><span className="hero-float hero-float-three" aria-hidden="true">✦</span>
-              <div className="floating-note"><span>A LITTLE BOX OF</span><strong>happy<br />things</strong><Sparkles size={18} /></div>
-              <div className="hero-stamp"><span>MADE</span><strong>WITH</strong><span>LOVE</span></div>
-            </div>
-          </section>
-          <section className="curated-section" id="curated">
-            <div className="curated-heading"><div><span className="eyebrow">A LITTLE SOMETHING FOR EVERYONE</span><h2>Our carefully <em>curated boxes.</em></h2><p>Good things, gathered together and wrapped up with love.</p></div><a className="text-link" href="#shop">See all gifts <ArrowRight size={15} /></a></div>
-            <div className="curated-track">{products.map((product, index) => <article className="curated-card" key={product.id}><button className="curated-image" onClick={() => setSelectedProduct(product)} aria-label={`View ${product.name}`}><img src={product.image} alt={product.name} loading="lazy" /><span className="curated-number">0{index + 1}</span></button><div className="curated-meta"><div><h3>{product.name}</h3><span>{product.category}</span></div><strong>₹{product.price.toLocaleString('en-IN')}</strong></div></article>)}</div>
-          </section>
+    {view === 'store' ? <main>
+      <section className="hero"><div className="hero-copy"><div className="eyebrow"><span/> LITTLE THOUGHTS, BIG FEELINGS</div><h1>Gifts for every<br/><em>corner of your heart.</em></h1><p>From tiny surprises to unforgettable keepsakes, build a gift that says what words sometimes can't.</p><div className="hero-actions"><a className="button button-dark" href="#curated">Explore gift boxes <ArrowRight size={17}/></a><a className="text-link" href="#personalise">Build your own <ChevronRight size={16}/></a></div><div className="hero-proof"><div className="avatar-stack"><span>♡</span><span>✿</span><span>✦</span></div><div><strong>Thoughtfully picked. Beautifully packed.</strong><small>A little joy, delivered to their door</small></div></div></div><div className="hero-art"><img src="https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=1400&q=90" alt="Beautifully wrapped gifts"/><span className="hero-float hero-float-one">✿</span><span className="hero-float hero-float-two">♡</span><span className="hero-float hero-float-three">✦</span><div className="floating-note"><span>A LITTLE BOX OF</span><strong>happy<br/>things</strong><Sparkles size={18}/></div><div className="hero-stamp"><span>MADE</span><strong>WITH</strong><span>LOVE</span></div></div></section>
+      <section className="curated-section" id="curated"><div className="curated-heading"><div><span className="eyebrow">A LITTLE SOMETHING FOR EVERYONE</span><h2>Our carefully <em>curated boxes.</em></h2><p>Good things, gathered together and wrapped up with love.</p></div><a className="text-link" href="#shop">See all gifts <ArrowRight size={15}/></a></div><div className="curated-track">{items.slice(0, 6).map((p, i) => <article className="curated-card" key={p.id}><button className="curated-image" onClick={() => setSelected(p)}><img src={p.image} alt={p.name}/><span className="curated-number">0{i + 1}</span></button><div className="curated-meta"><div><h3>{p.name}</h3><span>{p.category}</span></div><strong>{money(p.price)}</strong></div></article>)}</div></section>
+      <section className="category-strip" id="shop"><div><span className="eyebrow">A GIFT FOR EVERY STORY</span><h2>Find their kind of lovely.</h2></div><div className="category-pills">{['All gifts', ...categories.filter(c => c !== 'All gifts')].map(c => <button key={c} className={activeCategory === c ? 'category-pill active' : 'category-pill'} onClick={() => setActiveCategory(c)}>{c}</button>)}</div></section>
+      <section className="product-section"><div className="section-heading"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Little things. <em>Big feelings.</em></h2></div><button className="filter-button" onClick={() => { setActiveCategory('All gifts'); setQuery('') }}>Clear filters</button></div><div className="product-grid">{visible.map(p => <article className="product-card" key={p.id}><div className="product-image"><img src={p.image} alt={p.name}/>{p.tag && <span className="product-tag">{p.tag}</span>}<button className={wishlist.includes(p.id) ? 'wish-button is-saved' : 'wish-button'} aria-label="Toggle wishlist" onClick={() => toggleWish(p.id)}><Heart size={17} fill={wishlist.includes(p.id) ? 'currentColor' : 'none'}/></button><button className="quick-add" onClick={() => add(p)}><Plus size={16}/> Quick add</button><button className="view-details" onClick={() => setSelected(p)}>View details</button></div><div className="product-meta"><span>{p.category}</span><span className="rating"><Star size={12} fill="currentColor"/> {p.rating}</span></div><h3><button className="product-title-button" onClick={() => setSelected(p)}>{p.name}</button></h3><div className="price"><strong>{money(p.price)}</strong>{p.oldPrice && <del>{money(p.oldPrice)}</del>}</div></article>)}</div>{visible.length === 0 && <div className="empty-state">No gifts found. Try another search.</div>}</section>
+      <section className="personalise-banner" id="personalise"><div className="personalise-icon"><Camera/><Sparkles/></div><div><span className="eyebrow">A LITTLE MORE YOU</span><h2>Make it theirs. <em>Make it unforgettable.</em></h2><p>Add a photo, a name or a tiny message. The best gifts are the ones that could only belong to them.</p></div><button className="button button-light" onClick={() => setSelected(items[0] ?? null)}>Start creating <ArrowRight size={16}/></button></section>
+      <section className="how-section" id="story"><div className="section-heading"><div><span className="eyebrow">THOUGHTFULLY SIMPLE</span><h2>Made personal in <em>three little steps.</em></h2></div></div><div className="steps-grid"><div><span>01</span><ImagePlus/><h3>Pick your piece</h3><p>Choose a gift that feels just right for their story.</p></div><div><span>02</span><Sparkles/><h3>Make it yours</h3><p>Add photos, names and the little details that matter.</p></div><div><span>03</span><Gift/><h3>Send the feeling</h3><p>We make it with care, wrap it beautifully and deliver.</p></div></div></section>
+      <section className="love-note-section"><div className="love-note-art"><span className="love-note-kicker">A NOTE FROM US</span><span className="love-note-heart">♡</span><h2>It's the little<br/>things that mean<br/><em>the most.</em></h2><span className="love-note-sparkle">✦ &nbsp; ✧ &nbsp; ✦</span></div><div className="love-note-copy"><span className="eyebrow">KIND WORDS, HAPPY HEARTS</span><h2>Don't just take<br/>our word for it.</h2><div className="testimonial-stars">★★★★★</div><blockquote>“The gift box felt like it was made just for her. Every little detail was beautiful, and the smile said it all.”</blockquote><span className="testimonial-author">A happy Shoppy customer</span></div></section>
+    </main> : <main className="admin-page"><div className="admin-heading"><div><span className="eyebrow">SH OPPY / STORE OPERATIONS</span><h1>Your little corner of <em>commerce.</em></h1><p>Manage your catalogue, orders and customers from one place.</p></div><div className="admin-heading-actions"><span className="demo-admin-label"><ShieldCheck size={15}/> Local demo workspace</span><button className="button button-dark" onClick={() => setView('store')}>Back to storefront <ArrowRight size={15}/></button></div></div>
+      <div className="admin-layout"><aside className="admin-sidebar">{adminTabs.map(t => <button key={t.id} className={tab === t.id ? 'admin-nav active' : 'admin-nav'} onClick={() => setTab(t.id)}><t.icon size={17}/>{t.label}</button>)}<div className="admin-sidebar-note"><ShieldCheck size={17}/><span>Demo data is stored in this browser only.</span></div></aside><section className="admin-content">
+        {tab === 'overview' && <><div className="admin-welcome"><div><span className="eyebrow">STORE OVERVIEW</span><h2>Here's how things are looking.</h2></div><span className="admin-date">{new Date().toLocaleDateString('en-IN', { dateStyle: 'long' })}</span></div><div className="admin-stats"><div><span><BadgeIndianRupee size={16}/> Revenue</span><strong>{money(revenue)}</strong><small>From placed demo orders</small></div><div><span><ShoppingCart size={16}/> Orders</span><strong>{orders.length}</strong><small>All recorded orders</small></div><div><span><Boxes size={16}/> Products</span><strong>{items.length}</strong><small>Active catalogue items</small></div><div><span><Users size={16}/> Customers</span><strong>{customers.length}</strong><small>Unique order emails</small></div></div><div className="admin-panels"><div className="admin-panel"><div className="panel-title"><h3>Recent orders</h3><button onClick={() => setTab('orders')}>View all <ArrowRight size={14}/></button></div>{orders.length ? orders.slice(0, 5).map(o => <div className="recent-order" key={o.id}><div><strong>{o.id}</strong><small>{o.customer} · {new Date(o.createdAt).toLocaleDateString('en-IN')}</small></div><span>{money(o.total)}</span><b className={`status status-${o.status.toLowerCase()}`}>{o.status}</b></div>) : <div className="admin-empty"><Package size={28}/><strong>No orders yet</strong><span>Customer orders will appear here.</span></div>}</div><div className="admin-panel"><div className="panel-title"><h3>Catalogue snapshot</h3><button onClick={() => setTab('products')}>Manage <ArrowRight size={14}/></button></div>{items.slice(0, 5).map(p => <div className="inventory-row" key={p.id}><img src={p.image} alt=""/><div><strong>{p.name}</strong><small>{p.category}</small></div><b>{money(p.price)}</b></div>)}</div></div></>}
+        {tab === 'products' && <><div className="panel-title admin-list-heading"><div><span className="eyebrow">CATALOGUE</span><h2>Products</h2><p>Create and maintain your gift collection.</p></div><button className="button button-dark" onClick={() => startProduct()}><Plus size={16}/> Add product</button></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Rating</th><th>Actions</th></tr></thead><tbody>{items.map(p => <tr key={p.id}><td><div className="table-product"><img src={p.image} alt=""/><span><b>{p.name}</b><small>{p.tag ?? 'Standard'}</small></span></div></td><td>{p.category}</td><td>{money(p.price)}</td><td>★ {p.rating}</td><td><div className="table-actions"><button aria-label="Edit product" onClick={() => startProduct(p)}><Pencil size={15}/></button><button aria-label="Delete product" onClick={() => { if (window.confirm(`Delete ${p.name}?`)) setItems(list => list.filter(x => x.id !== p.id)) }}><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div></>}
+        {tab === 'orders' && <><div className="panel-title admin-list-heading"><div><span className="eyebrow">FULFILMENT</span><h2>Orders</h2><p>Review customer purchases and update fulfilment status.</p></div></div>{orders.length ? <div className="orders-list">{orders.map(o => <article className="order-card" key={o.id}><div className="order-card-top"><div><strong>{o.id}</strong><small>{new Date(o.createdAt).toLocaleString('en-IN')}</small></div><b>{money(o.total)}</b><select aria-label={`Status for ${o.id}`} value={o.status} onChange={e => updateStatus(o.id, e.target.value as OrderStatus)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></div><div className="order-customer"><b>{o.customer}</b><span><Mail size={13}/> {o.email}</span>{o.phone && <span><Phone size={13}/> {o.phone}</span>}<span><MapPin size={13}/> {o.address}</span></div><div className="order-items">{o.items.map((it, i) => <span key={i}>{it.name} × {it.quantity}{it.customText ? ` · “${it.customText}”` : ''}</span>)}</div></article>)}</div> : <div className="admin-empty large"><Package size={35}/><strong>No orders to process</strong><span>Place a test order from the storefront to see the workflow.</span></div>}</>}
+        {tab === 'customers' && <><div className="panel-title admin-list-heading"><div><span className="eyebrow">COMMUNITY</span><h2>Customers</h2><p>Customers are added when an order is placed.</p></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th>Orders</th><th>Total spent</th></tr></thead><tbody>{customers.map(c => <tr key={c.email}><td><b>{c.customer}</b></td><td>{c.email}</td><td>{c.phone || '—'}</td><td>{orders.filter(o => o.email === c.email).length}</td><td>{money(orders.filter(o => o.email === c.email && o.status !== 'Cancelled').reduce((n, o) => n + o.total, 0))}</td></tr>)}</tbody></table>{customers.length === 0 && <div className="admin-empty"><Users size={26}/>No customers yet.</div>}</div></>}
+        {tab === 'settings' && <><div className="panel-title admin-list-heading"><div><span className="eyebrow">CONFIGURATION</span><h2>Store settings</h2><p>Basic settings for this local first-version workspace.</p></div></div><div className="settings-grid"><div><Gift/><b>Store identity</b><span>Shoppy · Personalised gifts</span></div><div><Truck/><b>Fulfilment</b><span>Manual order status updates enabled</span></div><div><BadgeIndianRupee/><b>Currency</b><span>Indian Rupee (INR)</span></div><div><ShieldCheck/><b>Access</b><span>Demo only — connect server authentication before launch</span></div></div><div className="settings-warning"><ShieldCheck size={18}/> This admin workspace is a browser-based prototype. Do not enter real customer or payment information. Production admin access must be secured by server-side authentication and roles.</div><button className="button button-outline" onClick={() => { if (window.confirm('Clear all Shoppy demo orders, cart and wishlist from this browser?')) { setOrders([]); setCart({}); setWishlist([]); setNotice('Demo shopping data cleared') } }}>Reset demo shopping data</button></>}
+      </section></div></main>}
 
-          <section className="category-strip" id="shop">
-            <div><span className="eyebrow">A GIFT FOR EVERY STORY</span><h2>Find their kind of lovely.</h2></div>
-            <div className="category-pills">{categories.map((category) => <button key={category} className={activeCategory === category ? 'category-pill active' : 'category-pill'} onClick={() => setActiveCategory(category)}>{category}</button>)}</div>
-          </section>
+    <footer className="site-footer"><a className="brand brand-footer" href="#"><span className="brand-mark">s.</span><span>shoppy<span className="brand-dot">.</span><small>GIFTS MADE PERSONAL</small></span></a><span>Made with a little extra love. © {new Date().getFullYear()} Shoppy.</span><span>Thoughtful gifts, happy hearts.</span></footer>
 
-          <section className="product-section">
-            <div className="section-heading"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Little things. <em>Big feelings.</em></h2></div><button className="filter-button" onClick={() => { setActiveCategory('All gifts'); setQuery('') }}><SlidersHorizontal size={16} /> Clear filters</button></div>
-            <div className="product-grid">
-              {visibleProducts.map((product) => <article className="product-card" key={product.id}>
-                <div className="product-image"><img src={product.image} alt={product.name} loading="lazy" />{product.tag && <span className="product-tag">{product.tag}</span>}<button className={wishlist.includes(product.id) ? 'wish-button is-saved' : 'wish-button'} aria-label={`${wishlist.includes(product.id) ? 'Remove' : 'Save'} ${product.name}`} onClick={() => toggleWishlist(product.id)}><Heart size={17} fill={wishlist.includes(product.id) ? 'currentColor' : 'none'} /></button><button className="quick-add" onClick={() => addToCart(product)}><Plus size={16} /> Quick add</button><button className="view-details" onClick={() => setSelectedProduct(product)}>View details</button></div>
-                <div className="product-meta"><span>{product.category}</span><span className="rating"><Star size={12} fill="currentColor" /> {product.rating}</span></div>
-                <h3><button className="product-title-button" onClick={() => setSelectedProduct(product)}>{product.name}</button></h3><div className="price"><strong>₹{product.price.toLocaleString('en-IN')}</strong>{product.oldPrice && <del>₹{product.oldPrice.toLocaleString('en-IN')}</del>}</div>
-              </article>)}
-            </div>
-            {visibleProducts.length === 0 && <div className="empty-state">No gifts found. Try another search or category.</div>}
-          </section>
-
-          <section className="personalise-banner" id="personalise">
-            <div className="personalise-icon"><Camera size={28} /><Sparkles size={16} /></div>
-            <div><span className="eyebrow">MAKE IT YOURS</span><h2>Your memories. <em>Your masterpiece.</em></h2><p>Upload a photo, add your words, and preview a gift that feels like it was made just for them.</p></div>
-            <button className="button button-light" onClick={() => setNotice('The personalisation studio is coming in the next build.')}>Create something <ArrowRight size={17} /></button>
-          </section>
-
-          <section className="how-section" id="story"><div className="section-heading"><div><span className="eyebrow">THOUGHTFULLY SIMPLE</span><h2>Made personal in <em>three little steps.</em></h2></div></div><div className="steps-grid"><div><span>01</span><ImagePlus /><h3>Pick your piece</h3><p>Choose a gift that feels just right for their story.</p></div><div><span>02</span><Sparkles /><h3>Make it yours</h3><p>Add photos, names and the little details that matter.</p></div><div><span>03</span><Gift /><h3>Send the feeling</h3><p>We make it with care, wrap it beautifully and deliver.</p></div></div></section>
-          <section className="love-note-section"><div className="love-note-art"><span className="love-note-kicker">A NOTE FROM US</span><span className="love-note-heart">♡</span><h2>It's the little<br />things that mean<br /><em>the most.</em></h2><span className="love-note-sparkle">✦ &nbsp; ✧ &nbsp; ✦</span></div><div className="love-note-copy"><span className="eyebrow">KIND WORDS, HAPPY HEARTS</span><h2>Don't just take<br />our word for it.</h2><div className="testimonial-stars">★★★★★</div><blockquote>“The gift box felt like it was made just for her. Every little detail was beautiful, and the smile said it all.”</blockquote><span className="testimonial-author">A happy Shoppy customer</span><div className="testimonial-dots" aria-label="Customer story one of three"><span className="active"></span><span></span><span></span></div></div></section>
-        </main>
-      ) : <AdminDashboard onBack={() => setView('store')} cartCount={cartCount} />}
-
-      {selectedProduct && <div className="modal-backdrop" role="presentation" onClick={() => setSelectedProduct(null)}><section className="product-modal" role="dialog" aria-modal="true" aria-label={selectedProduct.name} onClick={(event) => event.stopPropagation()}><button className="modal-close" aria-label="Close product details" onClick={() => setSelectedProduct(null)}><X /></button><img src={selectedProduct.image} alt={selectedProduct.name} /><div className="modal-copy"><span className="eyebrow">{selectedProduct.category}</span><h2>{selectedProduct.name}</h2><div className="modal-rating"><Star size={14} fill="currentColor" /> {selectedProduct.rating} · Thoughtfully made</div><strong className="modal-price">₹{selectedProduct.price.toLocaleString('en-IN')}</strong><p>A keepsake made to celebrate the people and moments you never want to forget. Add your personal touch and make it unmistakably theirs.</p><ul><li>Made with care and attention to detail</li><li>Personalisation options planned for the next release</li><li>Secure checkout will be added with the store API</li></ul><button className="button button-dark" onClick={() => { addToCart(selectedProduct); setSelectedProduct(null); setIsBagOpen(true) }}>Add to bag <ShoppingBag size={16} /></button></div></section></div>}
-      {isBagOpen && <div className="drawer-backdrop" onClick={() => setIsBagOpen(false)}><aside className="bag-drawer" role="dialog" aria-modal="true" aria-label="Shopping bag" onClick={(event) => event.stopPropagation()}><div className="drawer-heading"><div><span className="eyebrow">YOUR LITTLE FINDS</span><h2>Shopping bag ({cartCount})</h2></div><button className="modal-close" aria-label="Close bag" onClick={() => setIsBagOpen(false)}><X /></button></div>{cartItems.length ? <><div className="bag-items">{cartItems.map((product) => <div className="bag-item" key={product.id}><img src={product.image} alt={product.name} /><div className="bag-item-info"><strong>{product.name}</strong><span>₹{product.price.toLocaleString('en-IN')}</span><div className="quantity-control"><button aria-label={`Decrease ${product.name} quantity`} onClick={() => changeQuantity(product.id, -1)}><Minus size={13} /></button><span>{cart[product.id]}</span><button aria-label={`Increase ${product.name} quantity`} onClick={() => changeQuantity(product.id, 1)}><Plus size={13} /></button><button className="remove-item" aria-label={`Remove ${product.name}`} onClick={() => changeQuantity(product.id, -cart[product.id])}><Trash2 size={14} /></button></div></div></div>)}</div><div className="bag-summary"><div><span>Subtotal</span><strong>₹{subtotal.toLocaleString('en-IN')}</strong></div><small>Shipping and taxes will be calculated at checkout.</small><button className="button button-dark" onClick={() => setNotice('Checkout will be enabled after the backend and payment integration.')}>Continue to checkout <ArrowRight size={16} /></button></div></> : <div className="bag-empty"><ShoppingBag size={34} /><h3>Your bag is waiting for a little lovely.</h3><p>Explore the collection and add a gift to get started.</p><button className="button button-dark" onClick={() => setIsBagOpen(false)}>Explore gifts</button></div>}</aside></div>}
-      <footer className="site-footer"><a className="brand brand-footer" href="#"><span className="brand-mark">s.</span><span>shoppy<span className="brand-dot">.</span><small>GIFTS MADE PERSONAL</small></span></a><span>Made with a little extra love. © {new Date().getFullYear()} Shoppy.</span><span>Thoughtful gifts, happier moments.</span></footer>
-      <nav className="mobile-bottom-nav"><button onClick={() => setView('store')}><Gift /><span>Discover</span></button><button onClick={() => document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' })}><Search /><span>Explore</span></button><button onClick={() => setIsBagOpen(true)}><ShoppingBag /><span>Bag ({cartCount})</span></button><button onClick={() => setView('admin')}><CircleUserRound /><span>Account</span></button></nav>
-      {notice && <div className="toast" role="status">{notice}</div>}
-    </div>
-  )
-}
-
-function AdminDashboard({ onBack, cartCount }: { onBack: () => void; cartCount: number }) {
-  return <main className="admin-page">
-    <div className="admin-heading"><div><span className="eyebrow">SHOPPY / ADMIN WORKSPACE</span><h1>Your little business, <em>beautifully organised.</em></h1><p>A preview of the operations workspace. Secure staff accounts and live data will connect with the API phase.</p></div><button className="button button-dark" onClick={onBack}>Back to storefront <ArrowRight size={16} /></button></div>
-    <div className="admin-stats"><div><span>ORDERS TODAY</span><strong>24</strong><small>Demo data</small></div><div><span>REVENUE TODAY</span><strong>₹18,450</strong><small>Demo data</small></div><div><span>TO PERSONALISE</span><strong>08</strong><small>Demo data</small></div><div><span>CUSTOMERS</span><strong>1,248</strong><small>Demo data</small></div></div>
-    <div className="admin-panels"><section className="admin-panel"><div className="panel-title"><h2>Workspace</h2><span>QUICK ACCESS</span></div><div className="admin-links"><button><Package /><span><strong>Products & collections</strong><small>Manage catalogue and pricing</small></span><ChevronRight /></button><button><ShoppingCart /><span><strong>Orders & fulfilment</strong><small>Review, pack and dispatch orders</small></span><ChevronRight /></button><button><Users /><span><strong>Customers</strong><small>Profiles, addresses and history</small></span><ChevronRight /></button><button><ImagePlus /><span><strong>Personalisation queue</strong><small>Photos, previews and custom requests</small></span><ChevronRight /></button><button><ChartNoAxesCombined /><span><strong>Reports & insights</strong><small>Sales and product performance</small></span><ChevronRight /></button><button><Settings /><span><strong>Store settings</strong><small>Payments, shipping and preferences</small></span><ChevronRight /></button></div></section><section className="admin-panel"><div className="panel-title"><h2>Recent orders</h2><span>DEMO PREVIEW</span></div><div className="order-row"><div><strong>#SH-1048</strong><small>Riya Sharma · Photo frame</small></div><span className="status status-progress">Personalising</span></div><div className="order-row"><div><strong>#SH-1047</strong><small>Arjun Mehta · Gift box</small></div><span className="status status-ready">Ready to ship</span></div><div className="order-row"><div><strong>#SH-1046</strong><small>Neha Patel · Custom art</small></div><span className="status status-delivered">Delivered</span></div><div className="admin-note"><LayoutDashboard /><p><strong>Preview mode</strong><br />These figures and order records are sample content, not live customer data. Your current demo bag contains {cartCount} item(s).</p></div></section></div>
-  </main>
+    {bagOpen && <div className="drawer-backdrop" onClick={() => setBagOpen(false)}><aside className="bag-drawer" onClick={e => e.stopPropagation()}><div className="drawer-heading"><div><span className="eyebrow">YOUR LITTLE COLLECTION</span><h2>Shopping bag ({cartCount})</h2></div><button className="modal-close" onClick={() => setBagOpen(false)}><X/></button></div>{cartRows.length ? <><div className="bag-items">{cartRows.map(p => <div className="bag-item" key={p.id}><img src={p.image} alt=""/><div className="bag-item-info"><strong>{p.name}</strong><span>{money(p.price)}</span>{cart[p.id].customText && <small>Message: {cart[p.id].customText}</small>}<div className="quantity-control"><button onClick={() => qty(p.id, -1)}><Minus size={13}/></button><span>{cart[p.id].quantity}</span><button onClick={() => qty(p.id, 1)}><Plus size={13}/></button><button className="remove-item" onClick={() => qty(p.id, -cart[p.id].quantity)}><Trash2 size={14}/></button></div></div></div>)}</div><div className="bag-summary"><div><span>Subtotal</span><strong>{money(subtotal)}</strong></div><small>Shipping and applicable taxes are calculated separately.</small><button className="button button-dark" onClick={() => { setBagOpen(false); setCheckoutOpen(true) }}>Continue to checkout <ArrowRight size={16}/></button></div></> : <div className="admin-empty large"><ShoppingBag size={35}/><strong>Your bag is waiting</strong><span>Add something lovely from the collection.</span><button className="button button-dark" onClick={() => setBagOpen(false)}>Explore gifts</button></div>}</aside></div>}
+    {selected && <div className="modal-backdrop" onClick={() => { setSelected(null); setPersonalImage(''); setPersonalText('') }}><section className="product-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)}><X/></button><div className="modal-image"><img src={personalImage || selected.image} alt={selected.name}/><label className="upload-photo"><Upload size={15}/> Add photo<input type="file" accept="image/*" onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setPersonalImage(String(reader.result)); reader.readAsDataURL(f) } }}/></label></div><div className="modal-copy"><span className="eyebrow">{selected.category} · PERSONALISE IT</span><h2>{selected.name}</h2><div className="rating"><Star size={13} fill="currentColor"/> {selected.rating} customer rating</div><strong className="modal-price">{money(selected.price)}</strong><p>A thoughtful keepsake made more meaningful with your own photo or message.</p><label className="personal-message-label">Add a gift message (optional)<textarea maxLength={120} value={personalText} onChange={e => setPersonalText(e.target.value)} placeholder="Write a little something from the heart..."/></label><small className="field-hint">Your message will be attached to the demo order.</small><button className="button button-dark modal-add" onClick={() => { add(selected, personalText); setSelected(null); setPersonalText(''); setPersonalImage('') }}>Add to bag · {money(selected.price)} <ArrowRight size={16}/></button></div></section></div>}
+    {checkoutOpen && <div className="modal-backdrop" onClick={() => setCheckoutOpen(false)}><section className="checkout-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setCheckoutOpen(false)}><X/></button><span className="eyebrow">ALMOST THERE</span><h2>Where should we send the happy?</h2><p className="checkout-demo-note"><ShieldCheck size={15}/> Demo checkout — no payment will be collected.</p><div className="checkout-fields"><label>Full name<input value={customer.name} onChange={e => setCustomer({ ...customer, name: e.target.value })} placeholder="Your name"/></label><label>Email address<input type="email" value={customer.email} onChange={e => setCustomer({ ...customer, email: e.target.value })} placeholder="you@example.com"/></label><label>Phone number<input value={customer.phone} onChange={e => setCustomer({ ...customer, phone: e.target.value })} placeholder="+91"/></label><label>Delivery address<textarea value={customer.address} onChange={e => setCustomer({ ...customer, address: e.target.value })} placeholder="House, street, city, PIN code"/></label></div><div className="checkout-total"><span>{cartCount} item(s) · demo order total</span><strong>{money(subtotal)}</strong></div><button className="button button-dark modal-add" onClick={placeOrder}>Place demo order <ArrowRight size={16}/></button></section></div>}
+    {notice && <div className="toast" role="status">{notice}</div>}
+  </div>
 }
 
 export default App
