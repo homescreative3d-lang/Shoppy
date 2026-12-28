@@ -115,11 +115,11 @@ function App() {
   }
   const placeOrder = async () => {
     if (!authToken || !authUser) { setAuthMode('login'); setAuthOpen(true); setNotice('Sign in or create an account before placing your order'); return }
-    const emailOk = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customer.email.trim())
-    const phoneDigits = customer.phone.replace(/\\D/g, '')
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email.trim())
+    const phoneDigits = customer.phone.replace(/\D/g, '')
     if (customer.name.trim().length < 2 || !emailOk || customer.email.trim().toLowerCase() !== authUser.email.toLowerCase() || customer.address.trim().length < 8 || (customer.phone && (phoneDigits.length < 10 || phoneDigits.length > 15)) || cartRows.length === 0) { setNotice('Check your name, account email, phone, full delivery address and bag'); return }
-    const confirmationLines = cartRows.map(p => `• ${p.name} × ${cart[p.id].quantity} — ${money(p.price * cart[p.id].quantity)}`).join('\\n')
-    if (!window.confirm(`Please confirm your order:\\n\\n${confirmationLines}\\n\\nSubtotal: ${money(subtotal)}\\nDelivery address: ${customer.address}\\n\\nPlace this order now? Payment is not collected online.`)) return
+    const confirmationLines = cartRows.map(p => `• ${p.name} × ${cart[p.id].quantity} — ${money(p.price * cart[p.id].quantity)}`).join('\n')
+    if (!window.confirm(`Please confirm your order:\n\n${confirmationLines}\n\nSubtotal: ${money(subtotal)}\nDelivery address: ${customer.address}\n\nPlace this order now? Payment is not collected online.`)) return
     try {
       const order = await api<ApiOrder>('/api/v1/orders', { method: 'POST', body: JSON.stringify({ customer_name: customer.name, email: customer.email, phone: customer.phone, shipping_address: { address: customer.address }, items: cartRows.map(p => ({ product_id: p.id, quantity: cart[p.id].quantity, personalisation_text: cart[p.id].customText ?? cart[p.id].customization?.message ?? '', template_id: cart[p.id].customization?.templateId || null, source_photo_key: cart[p.id].customization?.sourcePhotoKey ?? '', print_artwork_key: cart[p.id].customization?.printArtworkKey ?? '', preview_key: cart[p.id].customization?.previewKey ?? '', design_metadata: cart[p.id].customization ? { template_name: cart[p.id].customization?.templateName, photo_name: cart[p.id].customization?.photoName } : {} })) }) }, authToken)
       setOrders(o => [mapOrder(order), ...o]); setCart({}); setCheckoutOpen(false); setBagOpen(false); setNotice('Order ' + order.order_number + ' placed successfully')
