@@ -396,6 +396,18 @@ def create_upload_url(data: UploadIn, user: User = Depends(bearer_user)):
     return {"upload_url": url, "object_key": key, "expires_in": 600, "headers": {"Content-Type": data.content_type}}
 
 
+@app.get("/api/v1/media/download-url")
+def create_download_url(key: str = Query(min_length=8, max_length=1000), user: User = Depends(bearer_user)):
+    if not key.startswith(f"users/{user.id}/") and user.role != Role.admin:
+        raise HTTPException(status_code=403, detail="You cannot access this media object")
+    s3 = storage_client()
+    try:
+        url = s3.generate_presigned_url("get_object", Params={"Bucket": settings.s3_bucket, "Key": key}, ExpiresIn=600)
+    except Exception:
+        raise HTTPException(status_code=404, detail="Media object not found")
+    return {"download_url": url, "expires_in": 600}
+
+
 @app.get("/api/v1/design-templates", response_model=list[TemplateOut])
 def list_templates(product_id: str | None = None, db: Session = Depends(get_db)):
     stmt = select(DesignTemplate).where(DesignTemplate.published.is_(True))
