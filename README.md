@@ -1,25 +1,24 @@
 # Shoppy
 
-A responsive personalised-gifting commerce platform for customers and store administrators.
+Shoppy is a responsive personalised-gifting storefront with a companion store-operations workspace.
 
-## Product scope
+## V1 features
 
-- Customer storefront: discovery, categories, product details, cart and checkout.
-- Personalisation studio: photo uploads, text, layouts and product preview.
-- Customer account: addresses, orders and order tracking.
-- Admin workspace: catalogue, orders, customers, customisation jobs and reporting.
+### Customer storefront
+- Responsive gifting homepage, curated collection and category browsing.
+- Product search, product detail view and wishlist.
+- Shopping bag with quantity updates and item removal.
+- Product personalisation message and optional local photo preview.
+- Demo checkout that records an order locally in the browser.
 
-## Architecture
+### Admin workspace
+- Overview metrics and recent order snapshot.
+- Product create, edit and delete.
+- Order list and fulfilment status updates.
+- Customer list derived from placed orders.
+- Store settings and demo-data reset.
 
-- Frontend: React + TypeScript + Vite.
-- Styling: responsive CSS design tokens and component styles.
-- Backend (planned): ASP.NET Core Web API.
-- Data (planned): PostgreSQL.
-- Authentication (planned): JWT with role-based authorization.
-- Media (planned): object storage with signed upload URLs.
-- Deployment: static frontend hosting + API hosting; local-first development.
-
-## Getting started
+## Run locally
 
 Requirements: Node.js 20.19+ or 22.12+ and npm.
 
@@ -35,32 +34,19 @@ npm run build
 npm run preview
 ```
 
-## Repository structure
+## V1 data and security limitations
 
-```
-src/
-  components/       Shared UI components
-  data/             Temporary demo catalogue
-  features/
-    storefront/     Customer shopping experience
-    admin/          Admin workspace
-  styles/           Global design system
-  App.tsx
-  main.tsx
-```
+This first version is a **local-first functional prototype**. Products, cart, wishlist and orders persist in the current browser using localStorage. They are not shared between devices or users. The admin workspace is a demo interface and is not protected by server-side authentication. Do not enter real customer information or use this prototype for live orders.
 
-## Delivery principles
+Checkout records a demo order only. It does not collect payment, reserve stock, send email, create shipping labels or contact a fulfilment provider. Photo uploads are previewed locally and are not uploaded to a server.
 
-- Mobile-first, responsive layouts from 320px upward.
-- Accessible controls, keyboard support and semantic HTML.
-- No real payment, authentication or order persistence until the backend is implemented.
-- Demo catalogue is clearly separated from production data.
-- Keep customer and admin routes behind role-based authorization when API authentication is added.
+## Production architecture planned
 
-## Roadmap
+- Frontend: React, TypeScript and Vite.
+- API: ASP.NET Core 10 with role-based customer/admin authorization.
+- Database: PostgreSQL.
+- Media: private object storage with signed upload URLs.
+- Payments: provider-hosted or tokenized checkout with server-side webhook verification.
+- Notifications and shipping: provider integrations configured through server-side secrets.
 
-1. Responsive storefront and admin shell.
-2. Product catalogue, search, cart and checkout flow.
-3. Personalisation studio and media upload.
-4. ASP.NET Core API, PostgreSQL and authentication.
-5. Order operations, payments, testing and deployment.
+Before public launch, replace localStorage data services with the API, add server-side validation and authorization, configure payment and shipping providers, add automated tests, and complete privacy/security review.
