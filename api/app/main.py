@@ -286,16 +286,6 @@ def make_token(user: User) -> str:
     return jwt.encode({"sub": user.id, "role": user.role.value, "iat": now, "exp": now + timedelta(minutes=settings.jwt_expire_minutes)}, settings.jwt_secret, algorithm="HS256")
 
 
-def current_user(token: str | None = None, db: Session = Depends(get_db)) -> User:
-    from fastapi import Header
-    raise RuntimeError("Use authenticated_user dependency")
-
-
-def authenticated_user(authorization: str | None = None, db: Session = Depends(get_db)) -> User:
-    from fastapi import Header
-    raise RuntimeError("Use bearer_user dependency")
-
-
 def bearer_user(authorization: str | None = __import__("fastapi").Header(default=None), db: Session = Depends(get_db)) -> User:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Authentication required")
