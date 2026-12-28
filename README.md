@@ -54,9 +54,26 @@ Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as server environment secrets before firs
 - Authenticated presigned media upload/download URLs under `/api/v1/media`
 - `POST /api/v1/orders`; admin list and status update under `/api/v1/admin/orders`
 
-## Deployment
+## Live preview
 
-`render.yaml` defines a Render Python web service and PostgreSQL database in Singapore. Review the Render Blueprint plan before applying it. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` on the API service in Render's Environment page. Set the frontend's `VITE_API_URL` to the deployed API origin and redeploy the frontend.
+- Storefront: https://shoppy-storefront.onrender.com
+- FastAPI API: https://shoppy-api-8z15.onrender.com
+- API health: https://shoppy-api-8z15.onrender.com/healthz
+- Interactive API docs: https://shoppy-api-8z15.onrender.com/docs
+
+The Render services and PostgreSQL instance have been provisioned. The API health check returned HTTP 200 and the frontend production build is live.
+
+## Deployment and first-time setup
+
+`render.yaml` defines the Render Python API, PostgreSQL database and static storefront. The static storefront is configured with `VITE_API_URL=https://shoppy-api-8z15.onrender.com`.
+
+Before using admin features, open the [API service environment settings](https://dashboard.render.com/web/srv-dcp6sdkipgvc739q1mkg/env) and add:
+- `ADMIN_EMAIL`: your chosen administrator email address.
+- `ADMIN_PASSWORD`: a unique, strong password (keep it in Render secrets; do not commit it).
+
+Save the variables and allow Render to restart the API. On startup, the service creates the administrator account if it does not exist. No default admin credentials are shipped.
+
+The media upload flow still requires an S3-compatible private bucket (Cloudflare R2 or AWS S3). Add `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and optional `S3_PUBLIC_BASE_URL` to the API service. Until configured, media-upload endpoints return HTTP 503 and customer photo/template-artwork uploads are unavailable.
 
 Configure an S3-compatible private bucket (Cloudflare R2 or AWS S3) and set `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and optional `S3_PUBLIC_BASE_URL` on the API service. The media upload and template artwork flows return 503 until storage is configured. Use least-privilege bucket credentials and lifecycle/retention rules.
 
