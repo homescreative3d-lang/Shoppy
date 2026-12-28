@@ -3,7 +3,7 @@ import {
   ArrowRight, Search, ShoppingBag, Heart, Menu, X, Sparkles, Package,
   LayoutDashboard, ShoppingCart, Users, Settings, Plus, Star, Gift, Camera, Layers3,
   ChevronRight, ImagePlus, Minus, Trash2, Pencil, Truck, Upload, Boxes,
-  ClipboardList, BadgeIndianRupee, MapPin, Phone, Mail, ShieldCheck,
+  ClipboardList, BadgeIndianRupee, MapPin, Phone, Mail, ShieldCheck, Save,
 } from 'lucide-react'
 import { categories, products as initialProducts, type Product } from './data/products'
 import DesignStudio, { type DesignResult } from './components/DesignStudio'
