@@ -14,9 +14,15 @@ Shoppy is a responsive personalised-gifting storefront with a companion store-op
 ### Admin workspace
 - Overview metrics and recent order snapshot.
 - Product create, edit and delete.
-- Order list and fulfilment status updates.
+- Design Studio for uploading transparent PNG frame artwork, defining a photo window, setting print dimensions, saving drafts and publishing templates.
+- Order list and fulfilment status updates, including customer-approved design preview and source-photo thumbnail.
 - Customer list derived from placed orders.
 - Store settings and demo-data reset.
+
+### Personalisation Studio
+- Customers can choose a published template linked to a product, upload a photo, adjust zoom and position, add a short message and preview the composition.
+- The editor exports a 300-DPI PNG based on the configured physical print dimensions and adds a compressed preview plus photo reference to the demo cart/order.
+- Frame artwork: transparent PNG, up to 3 MB in this local prototype. Customer image: common browser-supported image formats, up to 3 MB. A template defines one rectangular photo window in percentage coordinates.
 
 ## Run locally
 
@@ -38,7 +44,7 @@ npm run preview
 
 This first version is a **local-first functional prototype**. Products, cart, wishlist and orders persist in the current browser using localStorage. They are not shared between devices or users. The admin workspace is a demo interface and is not protected by server-side authentication. Do not enter real customer information or use this prototype for live orders.
 
-Checkout records a demo order only. It does not collect payment, reserve stock, send email, create shipping labels or contact a fulfilment provider. Photo uploads are previewed locally and are not uploaded to a server.
+Checkout records a demo order only. It does not collect payment, reserve stock, send email, create shipping labels or contact a fulfilment provider. Photo uploads and design templates are handled locally in the browser. The order stores compressed local preview data and a thumbnail of the uploaded photo; the full-resolution print PNG is downloaded by the customer and is not uploaded to a server.
 
 ## Production architecture planned
 
