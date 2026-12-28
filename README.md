@@ -5,7 +5,7 @@ Shoppy is a responsive personalised-gifting storefront and store-operations work
 ## Current V1 features
 
 - React + TypeScript responsive storefront, product search, categories, product details, wishlist and cart.
-- Customer account registration and sign-in using FastAPI JWT authentication.
+- Customer account registration and sign-in using FastAPI JWT authentication; order placement requires a signed-in customer.
 - Server-backed product catalogue and admin product create/edit/archive.
 - Admin workspace with overview, customer and order views.
 - Design Studio: admin uploads transparent PNG frame artwork, defines one photo-window rectangle, sets print dimensions and publishes a template.
