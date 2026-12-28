@@ -44,7 +44,7 @@ uvicorn app.main:app --reload
 
 API docs: `http://localhost:8000/docs`; health: `http://localhost:8000/healthz`.
 
-Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as server environment secrets before first startup. The API bootstraps this account as an administrator. Customer registration cannot assign the admin role. The first administrator is bootstrapped only from `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` (minimum 12 characters); the password is re-hashed from those environment values at service startup. Administrators can list accounts and promote/demote users through `GET /api/v1/admin/users` and `PATCH /api/v1/admin/users/{user_id}/role`, or from Admin → Store settings. At least one active administrator must remain, and an administrator cannot demote their own account.
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` as server environment secrets before first startup. The initial administrator password must be at least 12 characters and is re-hashed at service startup. Customer registration cannot assign the admin role. Administrators can list accounts and promote/demote users through `GET /api/v1/admin/users` and `PATCH /api/v1/admin/users/{user_id}/role`, or from Admin → Store settings. At least one active administrator must remain, and an administrator cannot demote their own account.
 
 ## API overview
 
@@ -68,12 +68,12 @@ The Render services and PostgreSQL instance have been provisioned. The API healt
 `render.yaml` defines the Render Python API, PostgreSQL database and static storefront. The static storefront is configured with `VITE_API_URL=https://shoppy-api-8z15.onrender.com`.
 
 Before using admin features, open the [API service environment settings](https://dashboard.render.com/web/srv-dcp6sdkipgvc739q1mkg/env) and add:
-- `ADMIN_EMAIL`: your chosen administrator email address.
-- `ADMIN_PASSWORD`: a unique, strong password (keep it in Render secrets; do not commit it).
+- `ADMIN_EMAIL`: `measadmin@sops.com` (already staged in the Render service).
+- `ADMIN_PASSWORD`: a unique password of at least 12 characters (not yet set; keep it in Render secrets and do not commit it).
 
-Save the variables and allow Render to restart the API. On startup, the service creates the administrator account if it does not exist. No default admin credentials are shipped.
+Save the password and allow Render to restart the API. On startup, the service creates or refreshes this administrator account. Do not use short or reused passwords.
 
-The media upload flow requires the private Neon Object Storage bucket. Add `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and optional `S3_PUBLIC_BASE_URL` to the API service. Until configured, media-upload endpoints return HTTP 503 and customer photo/template-artwork uploads are unavailable. Configure the bucket CORS policy to allow the storefront origin `https://shoppy-storefront.onrender.com` for `PUT`, `GET` and `HEAD`, with the `Content-Type` request header.
+The media upload flow uses the same Neon Object Storage project as Tended, with a separate private bucket named `shoppy-uploads`. `S3_BUCKET=shoppy-uploads` is already configured. Copy the four existing Tended service values (`AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) into the Shoppy API service environment; the API accepts these variable names and uses path-style S3 requests. After those credentials are present and an administrator can sign in, use Admin → Store settings → Create / verify private bucket. That endpoint creates the private bucket if missing and configures storefront CORS. Until the credentials are present, uploads return HTTP 503.
 
 
 ## Remaining production work
