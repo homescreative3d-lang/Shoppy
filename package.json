@@ -10,7 +10,11 @@
     "typecheck": "tsc -b --pretty"
   },
   "dependencies": {
-    "lucide-react": "^0.468.0",
+    "@fontsource/kalam": "^6.0.0",
+    "@fontsource/mukta": "^6.0.0",
+    "@fontsource/rozha-one": "^6.0.0",
+    "@fontsource/yatra-one": "^6.0.0",
+    "@phosphor-icons/react": "^2.1.10",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
