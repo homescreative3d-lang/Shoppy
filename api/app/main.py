@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     razorpay_webhook_secret: str = ""
     # Comma-separated PIN prefixes the store delivers to, e.g. "46,11,4000". Blank means all of India.
     serviceable_pin_prefixes: str = ""
+    seed_demo_on_startup: bool = False
+    seed_demo_site_url: str = ""
 
 
 settings = Settings()
@@ -1060,3 +1062,8 @@ def bootstrap_admin() -> None:
 @app.on_event("startup")
 def startup() -> None:
     bootstrap_admin()
+    if settings.seed_demo_on_startup:
+        if not settings.seed_demo_site_url.startswith(("http://", "https://")):
+            raise RuntimeError("SEED_DEMO_SITE_URL must be a full http(s) storefront URL.")
+        from app.seed_demo import seed
+        seed(settings.seed_demo_site_url)
